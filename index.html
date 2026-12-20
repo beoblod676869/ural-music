@@ -2,6 +2,26 @@
 .names,.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .identity h3{margin:8px 0 16px}.names label{margin:0 0 16px}.names input{display:block;width:100%;margin-top:5px;border:1px solid #aebcb1;border-radius:6px;padding:12px;background:white;color:var(--g);font:16px Arial}.names input:focus{outline:2px solid var(--g)}.signature{overflow-wrap:anywhere;font-weight:bold;border-bottom:1px solid var(--line);margin-bottom:16px;padding-bottom:10px}.identity button{width:auto}.box{scroll-margin:20px}
 @media(max-width:600px){.names,.choices{grid-template-columns:1fr}.names{gap:0}.identity button{width:100%}}
+.box.results{border:0;background:none;padding:0;scroll-margin:24px}
+.summary{display:flex;position:relative;align-items:center;gap:28px;background:#1a493e;color:#fffdf1;padding:30px 34px;border-radius:16px;overflow:hidden}
+.dial{width:128px;aspect-ratio:1;flex:none;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#ebce8f var(--score),#ffffff29 0)}
+.dial div{width:calc(100% - 14px);aspect-ratio:1;display:grid;place-content:center;text-align:center;border-radius:50%;background:#1a493e}
+.dial strong{font:52px/.98 Georgia,serif}.dial span{font-size:15px;color:#d9e3da}
+.report{min-width:0;z-index:1;flex:1}.report small{color:#ebce8f}.report h3{font-size:clamp(28px,4vw,40px);margin:7px 0 14px;overflow-wrap:anywhere;outline:none}
+.stats,.actions,.qrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.stats{font-size:15px}.stats b{font-weight:500}.stats span{border-left:1px solid #ffffff50;padding-left:12px;color:#e3e9df}
+.staff{width:21%;flex:none;color:#edcf8b;opacity:.65;transform:rotate(-12deg)}
+.actions{margin:18px 0 32px}.actions button{padding:11px 18px}.revise+.restart{background:transparent;color:var(--g);border-color:#9bb2a8}.revise+.restart:hover{background:#e8eee5}
+.reviewTitle{font-size:30px;margin-bottom:16px}
+.mistake{padding:20px 24px;margin-bottom:14px;border:1px solid var(--line);border-radius:12px;background:#fffef9}
+.qrow{justify-content:space-between}.qrow a{font-size:15px;text-decoration:none}.qrow a:hover{text-decoration:underline}
+.mistake h4{font:normal 23px/1.26 Georgia,serif;margin:8px 0 16px}
+.comparison{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.comparison div{padding:12px 16px;border-radius:8px;color:#843c2f;background:#fbefe9}
+.comparison div+div{color:#20543d;background:#e8f1e8}
+.comparison span{font-size:14px;display:block}.comparison span:before{content:'×';font-weight:bold;margin-right:7px}.comparison div+div span:before{content:'✓'}
+.comparison strong{display:block;font-size:17px;line-height:1.35;margin-top:3px}
+@media(max-width:680px){.summary{padding:20px 16px;gap:15px}.staff{display:none}.dial{width:86px}.dial div{width:calc(100% - 10px)}.dial strong{font-size:34px}.dial span{font-size:13px}.report h3{font-size:24px;margin:5px 0 8px}.stats{gap:4px 8px;font-size:13px}.stats span{padding-left:0;border:0}.actions{gap:8px;margin:14px 0 26px}.actions button{width:100%}.comparison{grid-template-columns:1fr;gap:6px}.comparison div{padding:9px 12px}.mistake{padding:16px}.mistake h4{font-size:21px}.comparison strong{font-size:16px}}
 </style>
 <header><div class="wrap bar"><a href="#home" class="brand"><svg width="48" height="38" viewBox="0 0 48 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M1 30 15 11 20 18 29 4 47 30M10 30 23 12M18 30 31 8M26 30 35 14M34 30 39 21"/></svg>Музыка Урала</a><nav><a href="#home">Главная</a><a href="#all">Композиторы</a><a href="#end">Итоговый раздел</a></nav><a class="progress" href="#progress"><i></i>Мой прогресс</a></div></header>
 <main class="wrap" tabindex="-1"></main><footer class="wrap">Музыкальная литература · Старшие классы музыкальных школ</footer>
@@ -61,17 +81,51 @@ function signature(){
  name.className='signature';name.textContent=student.join(' ')
  area.prepend(name)
 }
+const full=list.slice()
+let practice=false
+function finish(){
+ const total=list.length, score=total-miss.length, percent=Math.round(100*score/total)
+ if(!practice){scores[id]=score;update()}
+ const kind=practice?'Работа над ошибками':id==='final'?'Итоги викторины':id==='music'?'Угадайте на слух':'Самопроверка'
+ area.classList.add('results')
+ area.innerHTML=`
+ <section class="summary">
+  <div class="dial" style="--score:${100*score/total}%"><div><strong>${score}</strong><span>из ${total}</span></div></div>
+  <div class="report"><small>${kind}</small><h3 tabindex="-1"></h3>
+   <div class="stats"><b>${percent}% верно</b><span>Ошибок: ${miss.length}</span></div>
+  </div>
+  <svg class="staff" viewBox="0 0 170 100" fill="none" stroke="currentColor" aria-hidden="true">
+   ${[0,8,16,24,32].map(y=>'<path transform="translate(0 '+y+')" d="M0 56 Q50 16 104 42 T180 28"/>').join('')}
+   <g fill="currentColor" stroke-width="2"><ellipse cx="46" cy="48" rx="6" ry="4" transform="rotate(-24 46 48)"/><ellipse cx="81" cy="53" rx="6" ry="4" transform="rotate(-24 81 53)"/><path d="M51 47V14L86 19V52M51 19L86 24V19L51 14Z" fill="none"/><ellipse cx="125" cy="69" rx="6" ry="4" transform="rotate(-24 125 69)"/><path d="M130 68V32"/></g>
+  </svg>
+ </section>
+ <div class="actions">${miss.length?'<button class="revise">Повторить ошибки</button>':''}<button class="restart">Пройти весь тест заново</button></div>
+ ${miss.length?'<h3 class="reviewTitle">Разбор ошибок</h3>':'<h3 class="reviewTitle">Все ответы верны!</h3>'}
+ ${miss.map(x=>`<section class="mistake">
+  <div class="qrow"><small>Вопрос ${x.number}</small>${id===rows[x.i][0]?'':'<a href="#'+rows[x.i][0]+'">К уроку →</a>'}</div>
+  <h4>${x.title}</h4>
+  <div class="comparison"><div><span>Ваш ответ</span><strong>${x.chosen}</strong></div><div><span>Верный ответ</span><strong>${x.options[0]}</strong></div></div>
+  </section>`).join('')}`
+ const title=area.querySelector('h3')
+ title.textContent=student.join(' ')
+ title.focus({preventScroll:true})
+ area.scrollIntoView({block:'start'})
+ area.querySelector('.restart').onclick=()=>{practice=false;list=full.slice();area.classList.remove('results');start();area.scrollIntoView({block:'start'})}
+ if(miss.length)area.querySelector('.revise').onclick=()=>{
+  practice=true;list=miss.map(x=>x.question);miss=[];k=0
+  area.classList.remove('results');show();area.scrollIntoView({block:'start'})
+ }
+}
 function show(){
 let q=list[k]
-if(!q){let score=list.length-miss.length;scores[id]=score;update()
-area.innerHTML='<h3>Результат · '+score+' из '+list.length+'</h3>'+(miss.length?'<p>Что повторить</p>'+miss.map(x=>'<p>'+x.title+'<br>Верный ответ — '+x.options[0]+' · '+ref(x.i)+'</p>').join(''):'<p>Все ответы верны!</p>')+'<button>Пройти ещё раз</button>';signature();area.querySelector('button').onclick=()=>{start();area.scrollIntoView({block:'nearest'})};return}
+if(!q)return finish()
 area.innerHTML='<small>Вопрос '+(k+1)+' из '+list.length+'</small><h3>'+q.title+'</h3>'+(q.audio?'<audio controls></audio>':'')+'<div class="answers"></div><div class="feedback" aria-live="polite"></div>'
 signature();if(q.audio)player(area.querySelector('audio'),q.audio)
 mix(q.options).forEach(o=>{let b=document.createElement('button');b.textContent=o;b.className='answer';area.querySelector('.answers').append(b);b.onclick=()=>{
 if(b.disabled)return
-let ok=o===q.options[0];if(!ok){miss.push(q);b.classList.add('bad')}
+let ok=o===q.options[0];if(!ok){miss.push({...q,number:k+1,chosen:o,question:q});b.classList.add('bad')}
 area.querySelectorAll('.answer').forEach(t=>{t.disabled=true;if(t.textContent===q.options[0])t.classList.add('ok')})
-let feed=area.querySelector('.feedback');feed.innerHTML='<b>'+(ok?'Верно!':'Правильный ответ — '+q.options[0])+ '</b><p>'+q.why+'</p><button>'+(k+1===list.length?'Посмотреть результат':'Далее →')+'</button>';feed.querySelector('button').onclick=()=>{k++;show();area.scrollIntoView({block:'nearest'})}
+let feed=area.querySelector('.feedback');feed.innerHTML='<b>'+(ok?'Верно!':'Правильный ответ — '+q.options[0])+ '</b><p>'+q.why+'</p><button>'+(k+1===list.length?'Посмотреть результат':'Далее →')+'</button>';feed.querySelector('button').onclick=()=>{k++;show();if(k<list.length)area.scrollIntoView({block:'nearest'})}
 }})
 }start()}
 function player(el,t){el.onerror=()=>el.replaceWith('Запись недоступна. Выберите другую.');el.src=t.src}
