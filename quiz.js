@@ -579,7 +579,9 @@ function journalPage() {
     (storageAvailable
       ? "Результаты доступны всем, кто пользуется этим браузером. Имена не сохраняются."
       : "Память браузера недоступна. После обновления результаты могут исчезнуть.") +
-    '</p><div id="draftList"></div>' +
+    "</p>" +
+    overview() +
+    '<div id="draftList"></div>' +
     people() +
     '<div class="controls">' +
     link(
@@ -623,7 +625,25 @@ function drawJournal() {
           .join("") +
         '</select></label><div id="historyRows"></div>'
       : "<p>Здесь появятся результаты завершённых тестов.</p>") +
-    '<button class="light" id="clearHistory">Очистить историю</button>';
+    '<button class="light" id="clearHistory">Очистить историю</button> <button class="light" id="resetProgress">Сбросить прогресс</button>';
+  $("#resetProgress").onclick = () => {
+    if (
+      !confirm(
+        "Удалить все результаты, незавершённые попытки и место чтения в этом браузере? Закладки останутся.",
+      )
+    )
+      return;
+    book = { history: [], drafts: {}, legacy: {} };
+    student = ["", ""];
+    shelf.last = "";
+    try {
+      localStorage.removeItem("ural-course-v1");
+    } catch {}
+    storeBook();
+    render();
+    saveShelf();
+    if (!storageAvailable) alert("Не удалось сохранить сброс в браузере.");
+  };
   $("#clearHistory").onclick = () => {
     if (
       !confirm(
@@ -650,7 +670,16 @@ function drawJournal() {
       Math.max(...scores) +
       "% · Средний: " +
       Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) +
-      "%</p>" +
+      "%" +
+      ($("#filter").value && items.length > 1
+        ? " · Последние попытки от ранней к поздней — " +
+          scores
+            .slice(0, 5)
+            .reverse()
+            .map((n) => n + "%")
+            .join(" → ")
+        : "") +
+      "</p>" +
       items
         .map(
           (a) =>

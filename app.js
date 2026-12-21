@@ -39,10 +39,211 @@ const icons = [
   "M5 22H37Q49 21 55 10V40Q49 29 37 28H5ZM14 28V36Q14 44 22 44H34Q41 44 41 36V29M20 17V36M27 17V36M34 17V36M17 16H23M24 16H30M31 16H37M2 19V31M50 16V34",
   "M19 39V13L46 6V33M19 20L46 13M19 39C19 46 2 49 4 41C5 35 19 32 19 39M46 33C46 40 29 43 31 35C32 29 46 26 46 33",
 ];
+const shelfKey = "ural-shelf-v06";
+const pieces = rows.flatMap(([id, , , , , , first, second], i) =>
+  [first, second].flatMap((s, j) => {
+    const [genre, titles] = s.split("|");
+    return titles
+      .split(" · ")
+      .map((title, k) => ({
+        id,
+        i,
+        genre: genre === "Радиооперы" ? "Радиоопера" : genre,
+        title,
+        code: id + "-" + j + "-" + k,
+      }));
+  }),
+);
+const shelfIds = new Set([
+  ...rows.map((r) => r[0]),
+  ...pieces.map((t) => t.code),
+]);
+function readShelf() {
+  try {
+    const data = JSON.parse(localStorage.getItem(shelfKey));
+    return {
+      last: rows.some((r) => r[0] === data?.last) ? data.last : "",
+      saved: Array.isArray(data?.saved)
+        ? [...new Set(data.saved.filter((id) => shelfIds.has(id)))]
+        : [],
+    };
+  } catch {
+    return { last: "", saved: [] };
+  }
+}
+let shelf = readShelf(),
+  query = "";
+function saveShelf() {
+  try {
+    localStorage.setItem(shelfKey, JSON.stringify(shelf));
+  } catch {
+    if (!$("#memoryNote"))
+      main.insertAdjacentHTML(
+        "afterbegin",
+        '<p role="status" id="memoryNote">Закладки и место чтения доступны только в этой вкладке.</p>',
+      );
+  }
+}
+function nextLesson() {
+  const start = rows.findIndex((r) => r[0] === shelf.last);
+  const pending = routes().find((id) => book.drafts[id]);
+  if (pending) return pending;
+  if (start < 0 && !count()) return "p0";
+  return (
+    [
+      ...rows.slice(Math.max(start, 0)),
+      ...rows.slice(0, Math.max(start, 0)),
+    ].find((r) => !lastScore(r[0]))?.[0] || "end"
+  );
+}
+function resumeLink() {
+  const id = nextLesson();
+  return link(
+    id,
+    id === "p0"
+      ? "Начать изучение"
+      : book.drafts[id]
+        ? "Продолжить тест"
+        : id === "end"
+          ? "К итоговому разделу"
+          : "Продолжить изучение",
+  );
+}
+const savedLink = () =>
+  '<a class="shelfLink" href="#saved">Закладки · ' +
+  shelf.saved.length +
+  " →</a>";
+function bookmark(code, name) {
+  const on = shelf.saved.includes(code);
+  return `<button class="light pin" data-pin="${code}" aria-pressed="${on}" aria-label="Закладка · ${escapeText(name)}"><svg width="15" height="19" viewBox="0 0 16 20" aria-hidden="true"><path d="M2 2H14V18L8 14L2 18Z" stroke="currentColor" stroke-width="1.6" fill="${on ? "currentColor" : "none"}"/></svg>${on ? "В закладках" : "В закладки"}</button>`;
+}
+function pieceRow(t, lessonView = false) {
+  const name = "«" + t.title + "»";
+  return `<div class="piece" id="piece-${t.code}"><div><small>${lessonView ? t.genre : short(t.i) + " · " + t.genre}</small><br>${lessonView ? name : '<a href="#work-' + t.code + '">' + name + "</a>"}</div>${bookmark(t.code, t.title)}</div>`;
+}
+function savedPage() {
+  return (
+    back("all", "К композиторам") +
+    "<h1>Закладки</h1>" +
+    (!shelf.saved.length
+      ? "<p>Здесь появятся уроки и произведения, которые вы добавите в закладки на этом устройстве.</p>" +
+        link("all", "Выбрать урок")
+      : shelf.saved
+          .map((code) => {
+            const t = pieces.find((t) => t.code === code);
+            if (t) return pieceRow(t);
+            const i = rows.findIndex((r) => r[0] === code);
+            return (
+              '<div class="piece"><div><small>Урок</small><br>' +
+              ref(i) +
+              "</div>" +
+              bookmark(code, short(i)) +
+              "</div>"
+            );
+          })
+          .join(""))
+  );
+}
+main.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pin]");
+  if (!b) return;
+  const code = b.dataset.pin;
+  const index = shelf.saved.indexOf(code);
+  if (index < 0) shelf.saved.unshift(code);
+  else shelf.saved.splice(index, 1);
+  if (location.hash === "#saved") {
+    $(".page").innerHTML = savedPage();
+    const pins = main.querySelectorAll(".pin");
+    (pins[index] || pins[index - 1] || $(".page .btn")).focus({
+      preventScroll: true,
+    });
+  } else {
+    const t = pieces.find((t) => t.code === code);
+    b.outerHTML = bookmark(code, t?.title || titleFor(code));
+    $('[data-pin="' + code + '"]').focus({ preventScroll: true });
+    document
+      .querySelectorAll(".shelfLink")
+      .forEach((a) => (a.outerHTML = savedLink()));
+  }
+  saveShelf();
+});
+window.addEventListener("storage", (e) => {
+  if (e.key !== shelfKey) return;
+  const previous = shelf.saved.join();
+  shelf = readShelf();
+  if (location.hash === "#saved" && previous !== shelf.saved.join()) render();
+  else if (!location.hash || location.hash === "#home") render();
+  else {
+    document
+      .querySelectorAll(".shelfLink")
+      .forEach((a) => (a.outerHTML = savedLink()));
+    document.querySelectorAll("[data-pin]").forEach((b) => {
+      const code = b.dataset.pin;
+      b.outerHTML = bookmark(
+        code,
+        pieces.find((t) => t.code === code)?.title || titleFor(code),
+      );
+    });
+  }
+});
+const normalizeSearch = (s) =>
+  s
+    .toLowerCase()
+    .replaceAll("ё", "е")
+    .replace(/[^а-яa-z0-9]+/g, " ")
+    .trim();
+function catalog() {
+  return (
+    back("home", "На главную") +
+    '<h1>Композиторы</h1><div class="findBar"><input id="find" type="search" maxlength="100" placeholder="Композитор или произведение" aria-label="Поиск по композиторам, произведениям и жанрам" value="' +
+    escapeText(query) +
+    '">' +
+    savedLink() +
+    '</div><div id="found" role="status" class="muted"></div><div id="catalog"></div>'
+  );
+}
+function searchCatalog() {
+  query = $("#find").value;
+  const words = normalizeSearch(query).split(" ");
+  const matches = (s) => words.every((w) => normalizeSearch(s).includes(w));
+  const authors = rows.filter((r) => matches(r[1]));
+  const works = query.trim()
+    ? pieces.filter((t) =>
+        matches(
+          [
+            rows[t.i][1],
+            t.title,
+            t.genre,
+            t.title === "Свердловский вальс" ? "Песня о Свердловске" : "",
+          ].join(" "),
+        ),
+      )
+    : [];
+  $("#found").textContent = !query.trim()
+    ? ""
+    : authors.length + works.length
+      ? "Композиторов — " + authors.length + " · Произведений — " + works.length
+      : "Ничего не найдено. Попробуйте часть фамилии или названия.";
+  $("#catalog").innerHTML =
+    (authors.length ? people(null, authors) : "") +
+    (works.length
+      ? "<h2>Произведения</h2>" + works.map((t) => pieceRow(t)).join("")
+      : "");
+}
+function overview() {
+  return `<div class="overview"><h2>${Math.round((count() * 100) / rows.length)}% · Самопроверки</h2>${periods
+    .map(([, title], p) => {
+      const group = rows.filter((r, i) => period(i) === p),
+        n = group.filter((r) => lastScore(r[0])).length;
+      return `<a href="#p${p}">${title} <b>${n} из ${group.length}</b><progress aria-label="${title}" value="${n}" max="${group.length}"></progress></a>`;
+    })
+    .join("")}<div class="controls">${resumeLink()}${savedLink()}</div></div>`;
+}
+
 function home() {
   return (
     '<section class="hero"><div class="eyebrow">Мультимедийное пособие по теме</div><h1>Музыка уральских<br>композиторов</h1><p>Как звучит Урал в песне, опере и симфонии?\nПознакомьтесь с композиторами трёх эпох и узнайте, как менялась музыка региона.</p>' +
-    link("p0", "Начать изучение") +
+    resumeLink() +
     '</section><div class="line"><h2>Разделы пособия</h2></div><div class="grid">' +
     periods
       .map(
@@ -66,12 +267,12 @@ function home() {
     "</a>"
   );
 }
-function people(p) {
+function people(p, subset = rows) {
   return (
     '<div class="people">' +
     rows
       .map(([id, n, d], i) =>
-        p != null && period(i) != p
+        !subset.includes(rows[i]) || (p != null && period(i) != p)
           ? ""
           : '<a class="person" href="#' +
             id +
@@ -104,7 +305,10 @@ function lesson(i) {
     d +
     "</small><h1>" +
     n +
-    "</h1><p>" +
+    '</h1><div class="controls">' +
+    bookmark(id, short(i)) +
+    savedLink() +
+    "</div><p>" +
     bio +
     "</p><h2>" +
     q +
@@ -126,15 +330,9 @@ function lesson(i) {
       "Либретто — текст оперы, который распределён между действующими лицами.",
     ][i] +
     "</p></details><h2>Избранные сочинения</h2>" +
-    [w, v]
-      .map(
-        (s) =>
-          "<p><small>" +
-          s.split("|")[0] +
-          "</small><br>" +
-          s.split("|")[1] +
-          "</p>",
-      )
+    pieces
+      .filter((t) => t.i === i)
+      .map((t) => pieceRow(t, true))
       .join("") +
     "<h2>Задание для слушания</h2><p>" +
     listen +
@@ -182,7 +380,9 @@ function render() {
   stopAttempt();
   document.querySelectorAll("audio").forEach((a) => a.pause());
   let h = location.hash.slice(1) || "home",
-    i = rows.findIndex((r) => r[0] === h),
+    targetPiece = pieces.find((t) => h === "work-" + t.code);
+  if (targetPiece) h = targetPiece.id;
+  let i = rows.findIndex((r) => r[0] === h),
     p = /^p[012]$/.test(h) ? +h[1] : -1;
   let page =
     i >= 0
@@ -214,20 +414,22 @@ function render() {
             : h === "end"
               ? finale()
               : h === "all"
-                ? back("home", "На главную") + "<h1>Композиторы</h1>" + people()
-                : h === "progress"
-                  ? journalPage()
-                  : /^section[012]$/.test(h)
-                    ? back("p" + h.at(-1), "К разделу") +
-                      "<h1>Тест по разделу " +
-                      (+h.at(-1) + 1) +
-                      "</h1><p>" +
-                      periods[+h.at(-1)][0] +
-                      '</p><div id="quiz" class="box"></div>'
-                    : h === "music"
-                      ? back("end", "К выбору задания") +
-                        '<h1>Угадайте на слух</h1><div id="quiz" class="box"></div>'
-                      : "";
+                ? catalog()
+                : h === "saved"
+                  ? savedPage()
+                  : h === "progress"
+                    ? journalPage()
+                    : /^section[012]$/.test(h)
+                      ? back("p" + h.at(-1), "К разделу") +
+                        "<h1>Тест по разделу " +
+                        (+h.at(-1) + 1) +
+                        "</h1><p>" +
+                        periods[+h.at(-1)][0] +
+                        '</p><div id="quiz" class="box"></div>'
+                      : h === "music"
+                        ? back("end", "К выбору задания") +
+                          '<h1>Угадайте на слух</h1><div id="quiz" class="box"></div>'
+                        : "";
   main.innerHTML = page
     ? '<section class="page">' + page + "</section>"
     : home();
@@ -261,6 +463,15 @@ function render() {
       player(a, t);
     });
   }
+  if (i >= 0 && shelf.last !== h) {
+    shelf.last = h;
+    saveShelf();
+  }
+  if (h === "all") {
+    $("#find").oninput = searchCatalog;
+    searchCatalog();
+  }
+  const resume = book.drafts[h] && $("#quiz");
   if ($("#quiz")) mountQuiz(h);
   if (h === "progress") drawJournal();
   if (h === "match") match();
@@ -270,6 +481,14 @@ function render() {
   if (!active) {
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);
+    if (targetPiece)
+      $("#piece-" + targetPiece.code).classList.add("selectedPiece");
+    const focusTarget = targetPiece ? $("#piece-" + targetPiece.code) : resume;
+    if (focusTarget) {
+      focusTarget.tabIndex = -1;
+      focusTarget.focus({ preventScroll: true });
+      focusTarget.scrollIntoView({ block: "center" });
+    }
   }
 }
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
