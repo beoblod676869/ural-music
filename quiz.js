@@ -84,7 +84,7 @@ function lastScore(id) {
 }
 function titleFor(id) {
   if (id === "test") return "Итоговая викторина";
-  if (id === "music") return "Угадайте на слух";
+  if (id === "music") return "Угадай на слух";
   if (id.startsWith("section")) return "Раздел " + (+id.at(-1) + 1);
   return short(rows.findIndex((r) => r[0] === id));
 }
@@ -108,6 +108,7 @@ const answered = (q, ans) =>
 const doneCount = (a) =>
   a.qs.filter((q, i) => answered(q, a.answers[i])).length;
 function relinquish() {
+  document.querySelectorAll("#quiz audio").forEach((a) => a.pause());
   clearInterval(tick);
   clearInterval(clockTimer);
   active = null;
@@ -136,6 +137,7 @@ function saveDraft(claim = false) {
   }
 }
 function stopAttempt() {
+  document.querySelectorAll("#quiz audio").forEach((a) => a.pause());
   clearInterval(tick);
   clearInterval(clockTimer);
   const ok = saveDraft();
@@ -212,7 +214,7 @@ function mountQuiz(id) {
  <small>${total} ${total < 5 ? "вопроса" : "вопросов"} · около ${Math.ceil(total * 0.7)} мин · без ограничения времени</small>
  <h3>${draft ? "Продолжить попытку?" : required ? "Перед началом теста" : id === "music" ? "Аудиовикторина" : "Проверьте себя"}</h3>
  ${draft ? '<p class="notice">Сохранено ответов: ' + doneCount(draft) + " из " + draft.qs.length + " · " + duration(draft.ms) + "</p>" : ""}
- <p class="muted">${final ? "Все три периода · композиторы, произведения и музыкальные термины" : id === "music" ? "Узнайте композитора по фрагменту записи" : required ? "Композиторы раздела, их сочинения и хронология" : "Жизнь, творчество и произведения · " + titleFor(id)}</p>
+ <p class="muted">${final ? "Все три периода · композиторы, произведения и музыкальные термины" : id === "music" ? "Пять композиторов · случайные фрагменты по 35 секунд. Каждый можно прослушать повторно." : required ? "Композиторы раздела, их сочинения и хронология" : "Жизнь, творчество и произведения · " + titleFor(id)}</p>
  <p>${final ? "Ответы можно менять. Пропущенные вопросы останутся в навигаторе. Разбор появится в конце." : "После проверки каждого ответа появится пояснение."}</p>
  ${required ? "<details><summary>Как выставляется оценка</summary><p>Один балл за полностью верный ответ. Пропущенный вопрос — 0 баллов.</p><p>5 — от 90% · 4 — от 75% · 3 — от 50% · 2 — ниже 50%.</p></details>" : ""}
  <div class="names">${["Имя", "Фамилия"].map((l, i) => "<label>" + l + '<input autocomplete="off" maxlength="50" ' + (required ? "required" : "") + ' placeholder="' + (required ? ["Анна", "Иванова"][i] : "Необязательно") + '"></label>').join("")}</div>
@@ -292,7 +294,78 @@ function navHTML(a) {
     )
     .join("");
 }
+function clipPlayer(box, q) {
+  const source = tracks[rows[q.i][0]].find(
+    (t) => t.src === q.track && t.seconds,
+  );
+  if (!source) {
+    box.textContent = "Эта запись больше не входит в подборку.";
+    return;
+  }
+  const a = box.querySelector("audio"),
+    toggle = box.querySelector("button"),
+    bar = box.querySelector("progress"),
+    status = box.querySelector("span");
+  const length = 35,
+    start = Math.max(
+      0,
+      Math.min(source.seconds - length - 1, Number(q.start) || 0),
+    ),
+    end = start + length;
+  bar.max = length;
+  a.preload = "none";
+  a.src = source.src + "#t=" + start + "," + end;
+  let done = false;
+  const elapsed = () => Math.min(length, Math.max(0, a.currentTime - start));
+  function finish() {
+    done = true;
+    a.pause();
+    bar.value = length;
+    toggle.textContent = "Ещё раз";
+    status.textContent = "35 / 35 с";
+  }
+  a.ontimeupdate = () => {
+    if (done) return;
+    if (a.currentTime >= end - 0.06) return finish();
+    bar.value = elapsed();
+    status.textContent = Math.floor(elapsed()) + " / 35 с";
+  };
+  a.onplaying = () => {
+    toggle.textContent = "Пауза";
+  };
+  a.onpause = () => {
+    if (done) return;
+    if (elapsed() >= length - 0.3) return finish();
+    toggle.textContent = "Продолжить";
+  };
+  a.onended = finish;
+  function fail() {
+    status.textContent = "Ошибка загрузки. Проверьте подключение.";
+    toggle.textContent = "Повторить";
+  }
+  a.onerror = fail;
+  toggle.onclick = async () => {
+    if (!a.paused) {
+      a.pause();
+      return;
+    }
+    if (a.error) a.load();
+    if (done || a.currentTime < start || a.currentTime >= end - 0.1) {
+      a.currentTime = start;
+      bar.value = 0;
+    }
+    done = false;
+    status.textContent = "Загрузка…";
+    try {
+      await a.play();
+    } catch (e) {
+      if (e.name !== "AbortError") fail();
+    }
+  };
+}
+
 function showQuestion() {
+  document.querySelectorAll("audio").forEach((a) => a.pause());
   const a = active,
     i = a.at,
     q = a.qs[i],
@@ -315,11 +388,11 @@ function showQuestion() {
  ${final ? '<div class="navigator"></div>' : ""}
  <h3 tabindex="-1">${escapeText(q.title)}</h3>
  ${q.type === "photo" ? '<img class="guess" alt="Портрет композитора" src="' + portrait(rows[q.i][0]) + '">' : ""}
- ${q.type === "audio" ? "<audio controls></audio>" : ""}
+ ${q.type === "audio" ? '<div class="clip"><audio></audio><button type="button">Слушать</button><span>0 / 35 с</span><progress aria-label="Воспроизведение" value="0" max="35"></progress></div>' : ""}
  <div class="muted">${tip}</div><div class="answers"></div>
  <div class="feedback" aria-live="polite"></div><div class="controls"></div>
  <div class="qrow"><button id="leave" class="flat">${a.practice ? "Выйти" : "Сохранить и выйти"}</button>${final ? '<button class="flat" id="finish">Завершить тест</button>' : ""}</div><div class="saveState muted"></div>`;
-  if (q.type === "audio") player(box.querySelector("audio"), { src: q.track });
+  if (q.type === "audio") clipPlayer(box.querySelector(".clip"), q);
   const opts = box.querySelector(".answers"),
     feedback = box.querySelector(".feedback"),
     controls = box.querySelector(".controls");
@@ -408,6 +481,7 @@ function showQuestion() {
       action(
         "Проверить",
         () => {
+          box.querySelector("audio")?.pause();
           a.checked[i] = true;
           saveDraft();
           refresh();
@@ -709,6 +783,7 @@ function drawJournal() {
   filtered();
 }
 function match() {
+  const matchWork = rows.map((r) => mix(tracks[r[0]])[0].title);
   const ids = mix(rows.map((_, i) => i)).slice(0, 4),
     area = $("#pairs"),
     right = mix(ids);
@@ -741,7 +816,7 @@ function match() {
             (finish ? "disabled" : "") +
             ">" +
             (paired || !col ? "<b>" + (ids.indexOf(owner) + 1) + "</b> " : "") +
-            (col ? work(id) : short(id)) +
+            (col ? matchWork[id] : short(id)) +
             "</button>"
           );
         })
@@ -780,7 +855,9 @@ function match() {
       "<b>Верно " +
       (4 - misses.length) +
       " из 4</b>" +
-      misses.map((i) => "<p>" + ref(i) + " — «" + work(i) + "»</p>").join("");
+      misses
+        .map((i) => "<p>" + ref(i) + " — «" + matchWork[i] + "»</p>")
+        .join("");
     btn.textContent = "Новые пары";
     btn.onclick = () => match();
   };

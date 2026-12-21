@@ -40,18 +40,19 @@ const icons = [
   "M19 39V13L46 6V33M19 20L46 13M19 39C19 46 2 49 4 41C5 35 19 32 19 39M46 33C46 40 29 43 31 35C32 29 46 26 46 33",
 ];
 const shelfKey = "ural-shelf-v06";
-const pieces = rows.flatMap(([id, , , , , , first, second], i) =>
-  [first, second].flatMap((s, j) => {
-    const [genre, titles] = s.split("|");
-    return titles.split(" · ").map((title, k) => ({
-      id,
-      i,
-      genre: genre === "Радиооперы" ? "Радиоопера" : genre,
-      title,
-      code: id + "-" + j + "-" + k,
-    }));
-  }),
+const pieces = rows.flatMap(([id], i) =>
+  tracks[id].map((t) => ({ ...t, id, i })),
 );
+function playTime(total) {
+  const s = total % 60,
+    m = Math.floor(total / 60) % 60,
+    h = Math.floor(total / 3600);
+  return (
+    (h ? h + ":" + String(m).padStart(2, "0") : m) +
+    ":" +
+    String(s).padStart(2, "0")
+  );
+}
 const shelfIds = new Set([
   ...rows.map((r) => r[0]),
   ...pieces.map((t) => t.code),
@@ -117,7 +118,7 @@ function bookmark(code, name) {
 }
 function pieceRow(t, lessonView = false) {
   const name = "«" + t.title + "»";
-  return `<div class="piece" id="piece-${t.code}"><div><small>${lessonView ? t.genre : short(t.i) + " · " + t.genre}</small><br>${lessonView ? name : '<a href="#work-' + t.code + '">' + name + "</a>"}</div>${bookmark(t.code, t.title)}</div>`;
+  return `<div class="piece" id="piece-${t.code}"><div><small>${lessonView ? t.genre : short(t.i) + " · " + t.genre}</small><br>${lessonView ? name : '<a href="#work-' + t.code + '">' + name + "</a>"}</div>${bookmark(t.code, t.title)}${lessonView && t.src ? `<div class="record"><audio aria-label="${escapeText(t.title)}" preload="none" controls src="${t.src}"></audio><div class="recordInfo"><span>${playTime(t.seconds)}</span><a href="${t.src}" target="_blank" rel="noopener">Открыть MP3 ↗</a></div></div>` : ""}</div>`;
 }
 function savedPage() {
   return (
@@ -438,14 +439,24 @@ function dictionary() {
   find();
 }
 const milestones = [
-  [[1934, "Первый директор Свердловской консерватории"]],
-  [],
+  [
+    [1924, "Концерт для фортепиано с оркестром"],
+    [1932, "«Поэма об Урале»"],
+    [1934, "Первый директор Свердловской консерватории"],
+  ],
+  [
+    [1940, "«Гроза»"],
+    [1963, "«Кружевница Настя»"],
+  ],
   [
     [1928, "Первый концерт для трубы"],
     [1931, "Начало преподавания в Свердловске"],
-    [1939, "Поэма для трубы с оркестром"],
+    [1954, "«Пионерская сюита»"],
   ],
-  [],
+  [
+    [1939, "Первая симфония"],
+    [1948, "Начало работы в руководстве Свердловской филармонии"],
+  ],
   [[1940, "Фантазия для скрипки с оркестром"]],
   [[1936, "Поступление в Свердловскую консерваторию"]],
   [[1962, "«Свердловский вальс»"]],
@@ -487,7 +498,7 @@ function timeline() {
     $("#lifelines").innerHTML = visible
       .map(
         ({ i, start, end }) =>
-          `<details><summary>${short(i)} · ${rows[i][2]}<span class="track7" aria-hidden="true"><i style="left:${(100 * (start - first)) / (last - first)}%;width:${(100 * ((end || last) - start)) / (last - first)}%"></i>${all ? "" : '<b style="left:' + (100 * (y - first)) / (last - first) + '%"></b>'}</span></summary><p>${rows[i][4]}</p>${milestones[i].map(([year, text]) => "<p><b>" + year + "</b> · " + text + "</p>").join("")}<a href="#${rows[i][0]}">Открыть урок →</a></details>`,
+          `<details><summary>${short(i)} · ${rows[i][2]}<span class="track7" aria-hidden="true"><i style="left:${(100 * (start - first)) / (last - first)}%;width:${(100 * ((end || last) - start)) / (last - first)}%"></i>${all ? "" : '<b style="left:' + (100 * (y - first)) / (last - first) + '%"></b>'}</span></summary><p>${rows[i][4].split("\n")[0]}</p>${milestones[i].map(([year, text]) => "<p><b>" + year + "</b> · " + text + "</p>").join("")}<a href="#${rows[i][0]}">Открыть урок →</a></details>`,
       )
       .join("");
   }
@@ -642,20 +653,25 @@ function lesson(i) {
     portrait(id) +
     '" alt="' +
     n +
-    '"><small>' +
-    d +
-    "</small><h1>" +
+    '"><h1 class="authorName">' +
     n +
-    '</h1><div class="controls">' +
+    '</h1><div class="years">' +
+    d +
+    '</div><div class="controls">' +
     bookmark(id, short(i)) +
     savedLink() +
     "</div><p>" +
-    bio +
+    bio.split("\n").join("</p><p>") +
     "</p><h2>" +
     q +
     "</h2><p>" +
     style +
-    "</p><details><summary>Интересный факт</summary><p>" +
+    '</p><h2>Основные направления творчества</h2><ul class="genres">' +
+    sources[i].genres.map((g) => "<li>" + g + "</li>").join("") +
+    '</ul><a class="source" href="' +
+    sources[i].url +
+    '" target="_blank" rel="noopener">Союз композиторов Свердловской области ↗</a>' +
+    "<details><summary>Интересный факт</summary><p>" +
     f +
     "</p></details><details><summary>Словарь урока</summary><p>" +
     [
@@ -675,12 +691,6 @@ function lesson(i) {
       .filter((t) => t.i === i)
       .map((t) => pieceRow(t, true))
       .join("") +
-    "<h2>Задание для слушания</h2><p>" +
-    listen +
-    '</p><div id="audio"></div>' +
-    (ties.length
-      ? "<p>Связанные уроки · " + ties.map(ref).join(", ") + "</p>"
-      : "") +
     '<h2>Самопроверка</h2><div class="box" id="quiz"></div><div class="next">' +
     back("p" + p, "К разделу") +
     '<a href="#' +
@@ -698,11 +708,15 @@ function lesson(i) {
     " →</a></div></article>"
   );
 }
-function player(el, t) {
-  el.preload = "none";
-  el.onerror = () => el.replaceWith("Запись недоступна. Выберите другую.");
-  el.src = t.src;
-}
+document.addEventListener(
+  "error",
+  (event) => {
+    const a = event.target;
+    if (a.matches?.(".record audio"))
+      a.replaceWith("Запись не загрузилась. Попробуйте открыть MP3 отдельно.");
+  },
+  true,
+);
 document.addEventListener(
   "play",
   (e) =>
@@ -775,13 +789,13 @@ function render() {
                         '</p><div id="quiz" class="box"></div>'
                       : h === "music"
                         ? back("end", "К выбору задания") +
-                          '<h1>Угадайте на слух</h1><div id="quiz" class="box"></div>'
+                          '<h1>Угадай на слух</h1><div id="quiz" class="box"></div>'
                         : "";
   main.innerHTML = page
     ? '<section class="page">' + page + "</section>"
     : home();
   document.title = $("h1").innerText.replace(/\n/g, " ") + " · Музыка Урала";
-  const current = ["test", "match"].includes(h)
+  const current = ["test", "match", "music"].includes(h)
     ? "end"
     : i >= 0
       ? "all"
@@ -795,21 +809,6 @@ function render() {
       a.setAttribute("aria-current", h === current ? "page" : "location");
     else a.removeAttribute("aria-current");
   });
-  if (i >= 0) {
-    let r = rows[i],
-      ts = tracks[h].filter((t) => t.src);
-    if (!ts.length)
-      $("#audio").innerHTML =
-        '<p class="muted">Аудиозаписи готовятся к добавлению.</p>';
-    ts.forEach((t) => {
-      let l = document.createElement("div"),
-        a = document.createElement("audio");
-      a.controls = true;
-      l.textContent = [t.title, t.artist].filter(Boolean).join(" · ");
-      $("#audio").append(l, a);
-      player(a, t);
-    });
-  }
   if (i >= 0 && shelf.last !== h) {
     shelf.last = h;
     saveShelf();
@@ -827,7 +826,7 @@ function render() {
   if (h === "progress") drawJournal();
   if (h === "match") match();
   if (h === "end" && audioPool().length >= 2)
-    $("#ear").innerHTML = link("music", "Угадайте на слух");
+    $("#ear").innerHTML = link("music", "Угадай на слух");
   update();
   if (!active) {
     main.focus({ preventScroll: true });
