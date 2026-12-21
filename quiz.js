@@ -161,7 +161,7 @@ document.addEventListener("click", (e) => {
     !e.metaKey &&
     !confirm(
       active.practice
-        ? "Выйти из работы над ошибками?"
+        ? "Прервать тренировку?"
         : "Выйти из теста? " +
             (storageAvailable
               ? "Попытку можно продолжить позже."
@@ -185,6 +185,7 @@ window.addEventListener("storage", (e) => {
 });
 let pendingPractice = null;
 function mountQuiz(id) {
+  if (id === "random") return randomSetup();
   if (pendingPractice?.id === id) {
     const qs = pendingPractice.qs;
     pendingPractice = null;
@@ -502,13 +503,13 @@ function showResults(a, box, fromHistory) {
   box.className = "box results";
   box.innerHTML = `
  <section class="summary"><div class="dial" style="--score:${pct}%"><div><strong>${score}</strong><span>из ${total}</span></div></div>
- <div class="report"><small>${a.practice ? "Работа над ошибками" : titleFor(a.id)}</small><h3 tabindex="-1">${escapeText((!fromHistory && student.join(" ").trim()) || "Результат")}</h3>
+ <div class="report"><small>${a.id === "random" ? "Случайные вопросы" : a.practice ? "Работа над ошибками" : titleFor(a.id)}</small><h3 tabindex="-1">${escapeText((a.id !== "random" && !fromHistory && student.join(" ").trim()) || "Результат")}</h3>
  <div class="stats"><b>${pct}% верно</b>${marked(a) && !a.practice ? "<span>Оценка: " + grade(pct) + "</span>" : ""}<span>Ошибок: ${errors}</span><span>Пропущено: ${skip}</span></div></div>
 <svg class="staff" viewBox="0 0 170 100" fill="none" stroke="currentColor" aria-hidden="true">
    ${[0, 8, 16, 24, 32].map((y) => '<path transform="translate(0 ' + y + ')" d="M0 56 Q50 16 104 42 T180 28"/>').join("")}
    <g fill="currentColor" stroke-width="2"><ellipse cx="46" cy="48" rx="6" ry="4" transform="rotate(-24 46 48)"/><ellipse cx="81" cy="53" rx="6" ry="4" transform="rotate(-24 81 53)"/><path d="M51 47V14L86 19V52M51 19L86 24V19L51 14Z" fill="none"/><ellipse cx="125" cy="69" rx="6" ry="4" transform="rotate(-24 125 69)"/><path d="M130 68V32"/></g>
   </svg> </section><p class="muted meta">${timeStamp(a.time)} · Время ${duration(a.ms)}${a.practice ? " · Без изменения основного балла" : " · Попытка №" + a.number}</p>
- <div class="actions">${missed.length ? '<button class="revise">Повторить ошибки</button>' : ""}<button class="restart">Пройти весь тест заново</button>${fromHistory ? '<button class="light" id="returnLog">К истории</button>' : ""}</div>
+ <div class="actions">${missed.length ? '<button class="revise">Повторить ошибки</button>' : ""}<button class="restart">${a.id === "random" ? "Новая тренировка" : "Пройти весь тест заново"}</button>${fromHistory ? '<button class="light" id="returnLog">К истории</button>' : ""}</div>
  <h3>Результаты по темам</h3>${topics
    .map((t) => {
      const qs = a.qs.flatMap((q, i) => (q.topic === t ? [i] : []));

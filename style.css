@@ -1123,3 +1123,131 @@ progress::-webkit-progress-value {
 #resetProgress {
   margin-top: 10px;
 }
+.field7,
+#year7 {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  accent-color: var(--g);
+  cursor: pointer;
+}
+.field7 {
+  padding: 13px;
+  font: inherit;
+  background: #fffef9;
+  color: var(--g);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+#termSearch {
+  cursor: text;
+}
+#year7 {
+  height: 28px;
+}
+.track7 {
+  position: relative;
+  display: block;
+  background: #e5ebe3;
+  height: 7px;
+  border-radius: 8px;
+  margin: 16px 0 4px;
+}
+.track7 i,
+.track7 b {
+  position: absolute;
+  background: var(--g);
+  border-radius: 8px;
+  height: 100%;
+}
+.track7 b {
+  background: #a67b40;
+  width: 4px;
+  height: 19px;
+  top: -6px;
+}
+button.wordHint,
+button.wordHint:hover {
+  font: inherit;
+  color: var(--g);
+  background: none;
+  border: none;
+  padding: 0;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+dialog {
+  background: #fffef9;
+  color: var(--g);
+  width: min(450px, 90%);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px;
+}
+dialog h3 {
+  margin: 0;
+}
+dialog::backdrop {
+  background: #153e3555;
+}
+#deck7 {
+  max-width: 640px;
+  margin: auto;
+}
+#flip7,
+#flip7:hover {
+  width: 100%;
+  display: grid;
+  background: none;
+  border: 0;
+  padding: 0;
+  perspective: 1100px;
+  color: var(--g);
+}
+#flip7 > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  grid-area: 1/1;
+  min-height: 290px;
+  width: 100%;
+  padding: 22px 14px;
+  background: #fffef9;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  backface-visibility: hidden;
+  transition: transform 0.42s ease;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#flip7 strong {
+  font:
+    normal clamp(24px, 4vw, 36px) / 1.16 Georgia,
+    serif;
+}
+#flip7 > span + span {
+  background: #e5eee5;
+  transform: rotateY(180deg);
+}
+#flip7.turned > span:first-child {
+  transform: rotateY(-180deg);
+}
+#flip7.turned > span + span {
+  transform: rotateY(0);
+}
+#deck7 .controls {
+  justify-content: center;
+}
+#deck7 button:disabled {
+  opacity: 0.55;
+}
+#terms details[open] p,
+#lifelines details[open] p,
+dialog[open],
+.taking h3,
+#deck7 > p {
+  animation: appear 0.24s ease-out;
+}

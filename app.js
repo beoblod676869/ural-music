@@ -43,15 +43,13 @@ const shelfKey = "ural-shelf-v06";
 const pieces = rows.flatMap(([id, , , , , , first, second], i) =>
   [first, second].flatMap((s, j) => {
     const [genre, titles] = s.split("|");
-    return titles
-      .split(" · ")
-      .map((title, k) => ({
-        id,
-        i,
-        genre: genre === "Радиооперы" ? "Радиоопера" : genre,
-        title,
-        code: id + "-" + j + "-" + k,
-      }));
+    return titles.split(" · ").map((title, k) => ({
+      id,
+      i,
+      genre: genre === "Радиооперы" ? "Радиоопера" : genre,
+      title,
+      code: id + "-" + j + "-" + k,
+    }));
   }),
 );
 const shelfIds = new Set([
@@ -240,6 +238,348 @@ function overview() {
     .join("")}<div class="controls">${resumeLink()}${savedLink()}</div></div>`;
 }
 
+const activities = [
+  ["timeline", "Хронология", "Кто жил и работал в одно время?"],
+  ["dictionary", "Музыкальный словарь", "Термины с примерами из уроков"],
+  ["cards", "Карточки", "Вспомните автора по названию"],
+  ["random", "Случайные вопросы", "Короткая тренировка без оценки"],
+];
+function activitiesPanel() {
+  return (
+    '<div class="line"><h2>Для повторения</h2></div><div class="choices">' +
+    activities
+      .map(
+        ([id, name, sub]) =>
+          `<a href="#${id}" class="card"><strong>${name} →</strong><span class="muted">${sub}</span></a>`,
+      )
+      .join("") +
+    "</div>"
+  );
+}
+const glossary = [
+  [
+    "Ансамбль",
+    "Группа музыкантов, которые исполняют произведение вместе.",
+    8,
+    "ансамбл",
+  ],
+  [
+    "Вальс",
+    "Танец с тремя долями в такте и опорой на первую долю.",
+    6,
+    "вальс",
+  ],
+  [
+    "Вокальный цикл",
+    "Несколько вокальных произведений, объединённых общим замыслом.",
+    7,
+    "вокальн\\p{L}* цикл",
+  ],
+  [
+    "Дирижёр",
+    "Музыкант, который руководит исполнением хора или оркестра.",
+    4,
+    "дириж[её]р",
+  ],
+  [
+    "Композиция",
+    "Искусство сочинять музыку. Так называют и само музыкальное произведение.",
+    5,
+    "композиц",
+  ],
+  [
+    "Концерт",
+    "В названии произведения обычно означает сочинение для солиста или нескольких солистов с оркестром.",
+    2,
+    "концерт",
+  ],
+  [
+    "Либретто",
+    "Словесная основа оперы. В ней изложены события и записаны слова действующих лиц.",
+    1,
+    "либретто",
+  ],
+  [
+    "Мотив",
+    "Короткая узнаваемая музыкальная мысль. Она может переходить от одного инструмента к другому.",
+    7,
+    "мотив",
+  ],
+  [
+    "Обработка",
+    "Новая версия уже существующей музыки. Например, к народной мелодии композитор может добавить сопровождение.",
+    5,
+    "обработк",
+  ],
+  [
+    "Опера",
+    "Музыкальный спектакль, в котором герои раскрывают свои чувства и поступки прежде всего через пение.",
+    9,
+    "опер(?:а|е|у|ы|ой|ах|ам|ами)?",
+    true,
+  ],
+  [
+    "Оратория",
+    "Крупное произведение для хора, солистов и оркестра. Обычно звучит без декораций и сценического действия.",
+    0,
+    "оратори",
+  ],
+  [
+    "Оркестр",
+    "Коллектив музыкантов, которые играют на инструментах, объединённых в группы.",
+    2,
+    "оркестр",
+  ],
+  [
+    "Партитура",
+    "Запись партий всех исполнителей одна под другой. Звуки, которые должны звучать вместе, расположены по вертикали.",
+    3,
+    "партитур",
+  ],
+  [
+    "Песня",
+    "Произведение для голоса со словами. Часто в нём повторяется мелодия куплета или припева.",
+    6,
+    "песн",
+  ],
+  [
+    "Радиоопера",
+    "Опера, созданная для радио. Слушатель следит за сюжетом по голосам, музыке и звуковым эффектам.",
+    3,
+    "радиоопер",
+  ],
+  ["Ритм", "Чередование звуков и пауз разной длительности.", 3, "ритм"],
+  [
+    "Романс",
+    "Камерное вокальное сочинение с инструментальным сопровождением. Романсом также называют певучую инструментальную пьесу.",
+    4,
+    "романс",
+  ],
+  [
+    "Сильная доля",
+    "Главная опора в такте. В вальсе за первой, сильной долей следуют две слабые.",
+    6,
+    "сильн\\p{L}* дол",
+  ],
+  [
+    "Солист",
+    "Исполнитель ведущей партии. В концерте для трубы эту роль играет трубач.",
+    2,
+    "солист",
+  ],
+  [
+    "Тембр",
+    "Окраска звука, по которой можно отличить одну и ту же ноту на скрипке и на трубе.",
+    4,
+    "тембр",
+  ],
+  [
+    "Фантазия",
+    "Инструментальная пьеса свободной формы. Композитор может неожиданно менять темы и характер музыки.",
+    4,
+    "фантази",
+  ],
+  [
+    "Хор",
+    "Коллектив певцов. Каждую партию обычно поют несколько человек.",
+    6,
+    "хор(?:а|у|е|ом|ы|ов|ах)?",
+    true,
+  ],
+];
+const glossaryPatterns = glossary.map(
+  ([, , , stem, exact]) =>
+    new RegExp("^(?:" + stem + ")" + (exact ? "" : "\\p{L}*") + "$", "iu"),
+);
+function annotateLesson() {
+  const seen = new Set();
+  for (const p of document.querySelectorAll(
+    "article > p:not(:has(a)),article > details:first-of-type p",
+  )) {
+    p.innerHTML = p.textContent.replace(
+      /\p{L}+(?:\s+(?:дол\p{L}*|цикл\p{L}*))?/giu,
+      (word) => {
+        const idx = glossaryPatterns.findIndex((re) => re.test(word));
+        if (idx < 0 || seen.has(idx)) return word;
+        seen.add(idx);
+        return `<button class="wordHint" data-word="${idx}" aria-haspopup="dialog">${word}</button>`;
+      },
+    );
+  }
+  const dlg = document.createElement("dialog");
+  dlg.setAttribute("aria-labelledby", "termName");
+  $("article").append(dlg);
+  $("article").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-word]");
+    if (!b) return;
+    const [term, meaning] = glossary[b.dataset.word];
+    dlg.innerHTML = `<h3 id="termName">${term}</h3><p>${meaning}</p><div class="controls"><button autofocus>Закрыть</button><a href="#dictionary">Весь словарь →</a></div>`;
+    dlg.querySelector("button").onclick = () => dlg.close();
+    dlg.showModal();
+  });
+}
+function dictionary() {
+  $("#activity").innerHTML =
+    '<input id="termSearch" class="field7" aria-label="Поиск по словарю" type="search" placeholder="Термин или часть определения"><div id="terms" aria-live="polite"></div>';
+  const find = () => {
+    const q = normalizeSearch($("#termSearch").value);
+    $("#terms").innerHTML =
+      glossary
+        .filter(([title, text]) =>
+          normalizeSearch(title + " " + text).includes(q),
+        )
+        .map(
+          ([title, text, i]) =>
+            `<details ${q ? "open" : ""}><summary>${title}</summary><p>${text}</p>К уроку · ${ref(i)}</details>`,
+        )
+        .join("") || "<p>Совпадений нет. Введите часть слова.</p>";
+  };
+  $("#termSearch").oninput = find;
+  find();
+}
+const milestones = [
+  [[1934, "Первый директор Свердловской консерватории"]],
+  [],
+  [
+    [1928, "Первый концерт для трубы"],
+    [1931, "Начало преподавания в Свердловске"],
+    [1939, "Поэма для трубы с оркестром"],
+  ],
+  [],
+  [[1940, "Фантазия для скрипки с оркестром"]],
+  [[1936, "Поступление в Свердловскую консерваторию"]],
+  [[1962, "«Свердловский вальс»"]],
+  [
+    [1973, "«Драматическая фреска»"],
+    [1984, "«Русские фанфары»"],
+  ],
+  [
+    [1995, "«Комплимент американской публике»"],
+    [2009, "Создание Ансамбля новой музыки"],
+  ],
+  [
+    [1971, "Возвращение на Урал"],
+    [2003, "Опера «Холстомер»"],
+  ],
+];
+function timeline() {
+  const lives = rows
+    .map((r, i) => {
+      const [start, end] = r[2].match(/\d{4}/g).map(Number);
+      return { start, end, i };
+    })
+    .sort((a, b) => a.start - b.start);
+  const first = lives[0].start,
+    last = new Date().getFullYear();
+  $("#activity").innerHTML =
+    `<p>Выберите год, чтобы узнать, кто из композиторов жил в это время. Нажмите на имя, чтобы открыть подробности.</p><div class="box"><label for="year7">Год · <b id="yearLabel"></b></label><input id="year7" type="range" min="${first}" max="${last}" value="1934"><div class="qrow"><small>${first}</small><small>${last}</small></div><div class="controls">${[1934, 1962, 1984, 2009].map((y) => '<button class="light" data-year="' + y + '">' + y + "</button>").join("")}<button class="flat" id="allYears">Все годы</button></div></div><p role="status" id="yearNote"></p><div id="lifelines"></div>`;
+  const slider = $("#year7");
+  function paint(all = false) {
+    const y = +slider.value;
+    $("#yearLabel").textContent = all ? "все годы" : y;
+    const visible = lives.filter(
+      (l) => all || (l.start <= y && (!l.end || l.end >= y)),
+    );
+    $("#yearNote").textContent =
+      (all ? "Все композиторы" : y + " год · Композиторов") +
+      " — " +
+      visible.length;
+    $("#lifelines").innerHTML = visible
+      .map(
+        ({ i, start, end }) =>
+          `<details><summary>${short(i)} · ${rows[i][2]}<span class="track7" aria-hidden="true"><i style="left:${(100 * (start - first)) / (last - first)}%;width:${(100 * ((end || last) - start)) / (last - first)}%"></i>${all ? "" : '<b style="left:' + (100 * (y - first)) / (last - first) + '%"></b>'}</span></summary><p>${rows[i][4]}</p>${milestones[i].map(([year, text]) => "<p><b>" + year + "</b> · " + text + "</p>").join("")}<a href="#${rows[i][0]}">Открыть урок →</a></details>`,
+      )
+      .join("");
+  }
+  slider.oninput = () => paint();
+  document.querySelectorAll("[data-year]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        slider.value = b.dataset.year;
+        paint();
+      }),
+  );
+  $("#allYears").onclick = () => paint(true);
+  paint(true);
+}
+function cards() {
+  const area = $("#activity");
+  let deck, again, pos;
+  area.innerHTML = `<label>Выберите раздел<select id="pack7" class="field7"><option value="">Все произведения</option>${periods.map((p, i) => '<option value="' + i + '">' + p[1] + "</option>").join("")}</select></label><div id="deck7"></div>`;
+  const box = $("#deck7");
+  function start(list) {
+    deck = mix(list);
+    again = [];
+    pos = 0;
+    show();
+  }
+  function fresh() {
+    const p = $("#pack7").value;
+    start(p === "" ? pieces : pieces.filter((t) => period(t.i) === +p));
+  }
+  function show(focus = false) {
+    if (pos === deck.length) {
+      box.innerHTML = `<div class="box"><h2 tabindex="-1">Узнали автора · ${pos - again.length} из ${pos}</h2><div class="controls">${again.length ? '<button id="review7">Повторить сложные · ' + again.length + "</button>" : ""}<button class="light" id="again7">Начать заново</button></div></div>`;
+      if (again.length) $("#review7").onclick = () => start(again);
+      $("#again7").onclick = fresh;
+      box.querySelector("h2").focus();
+      return;
+    }
+    const t = deck[pos];
+    box.innerHTML = `<p class="muted" role="status">Карточка ${pos + 1} из ${deck.length} · На повторение ${again.length}</p><button id="flip7" aria-pressed="false"><span><small>Кто автор?</small><strong>«${t.title}»</strong>Показать ответ ↻</span><span aria-hidden="true"><img src="${portrait(t.id)}" alt=""><strong>${short(t.i)}</strong>${t.genre} · «${t.title}»</span></button><div class="controls"><button id="hard7" class="light" disabled>Повторить</button><button id="known7" disabled>Знаю →</button></div>`;
+    const flip = $("#flip7");
+    flip.onclick = () => {
+      const on = flip.classList.toggle("turned");
+      flip.setAttribute("aria-pressed", on);
+      flip.firstElementChild.setAttribute("aria-hidden", on);
+      flip.lastElementChild.setAttribute("aria-hidden", !on);
+      $("#hard7").disabled = $("#known7").disabled = false;
+    };
+    $("#hard7").onclick = () => {
+      again.push(t);
+      pos++;
+      show(true);
+    };
+    $("#known7").onclick = () => {
+      pos++;
+      show(true);
+    };
+    if (focus) flip.focus({ preventScroll: true });
+  }
+  $("#pack7").onchange = fresh;
+  fresh();
+}
+function randomSetup() {
+  const box = $("#quiz");
+  box.className = "box";
+  box.innerHTML =
+    '<p>Вопросы из трёх разделов. После каждого ответа появится пояснение. Результат тренировки не сохраняется и не влияет на баллы.</p><div class="controls"><button data-size="5">5 вопросов</button><button data-size="10">10 вопросов</button></div>';
+  box.querySelectorAll("[data-size]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        const pool = mix(bank()),
+          qs = periods.map((_, i) => pool.find((q) => period(q.i) === i));
+        for (const q of pool) {
+          if (qs.length >= +b.dataset.size) break;
+          if (
+            !qs.includes(q) &&
+            !qs.some((x) => x.type === "photo" && q.type === "photo")
+          )
+            qs.push(q);
+        }
+        begin(
+          "random",
+          null,
+          mix(qs).map((q) => {
+            const order = mix(q.opts.map((_, i) => i));
+            if (q.type === "order" && order.join() === "0,1,2") order.reverse();
+            return { ...q, order };
+          }),
+        );
+      }),
+  );
+}
+
 function home() {
   return (
     '<section class="hero"><div class="eyebrow">Мультимедийное пособие по теме</div><h1>Музыка уральских<br>композиторов</h1><p>Как звучит Урал в песне, опере и симфонии?\nПознакомьтесь с композиторами трёх эпох и узнайте, как менялась музыка региона.</p>' +
@@ -264,7 +604,8 @@ function home() {
       .join("") +
     '</div><a class="card final" href="#end"><strong>Итоговый раздел</strong><span>Повторение и викторина</span>' +
     arrow +
-    "</a>"
+    "</a>" +
+    activitiesPanel()
   );
 }
 function people(p, subset = rows) {
@@ -329,7 +670,7 @@ function lesson(i) {
       "Ансамбль — группа музыкантов, которые исполняют произведение вместе.",
       "Либретто — текст оперы, который распределён между действующими лицами.",
     ][i] +
-    "</p></details><h2>Избранные сочинения</h2>" +
+    '</p><a href="#dictionary">Весь словарь →</a></details><h2>Избранные сочинения</h2>' +
     pieces
       .filter((t) => t.i === i)
       .map((t) => pieceRow(t, true))
@@ -373,7 +714,7 @@ document.addEventListener(
 function finale() {
   return (
     back("home", "На главную") +
-    '<h1>Итоговый раздел</h1><p>Проследите две линии преемственности. В классе Фролова учились Гибалин и Хлопков. У Трамбицкого в аспирантуре занимался Пузей, который позднее преподавал Нименскому.</p><p>В 1960–1980-е годы рядом с городским вальсом Родыгина звучали оркестровые сочинения Нименского. В следующих десятилетиях Викторова экспериментировала с составом солистов, а Кобекин перенёс на оперную сцену прозу Толстого.</p><h2>Выберите задание</h2><div class="choices"><a class="card" href="#test"><small>20 вопросов</small><strong>Итоговая викторина →</strong></a><a class="card" href="#match"><small>Тренировка · 4 пары</small><strong>Соедините автора и произведение →</strong></a></div><div id="ear"></div>'
+    '<h1>Итоговый раздел</h1><p>Проследите две линии преемственности. В классе Фролова учились Гибалин и Хлопков. У Трамбицкого в аспирантуре занимался Пузей, который позднее преподавал Нименскому.</p><p>В 1960–1980-е годы рядом с городским вальсом Родыгина звучали оркестровые сочинения Нименского. В следующих десятилетиях Викторова экспериментировала с составом солистов, а Кобекин перенёс на оперную сцену прозу Толстого.</p><h2>Выберите задание</h2><div class="choices"><a class="card" href="#test"><small>20 вопросов</small><strong>Итоговая викторина →</strong></a><a class="card" href="#match"><small>Тренировка · 4 пары</small><strong>Соедините автора и произведение →</strong></a></div><a class="topic" href="#random">Случайные вопросы →</a><a class="topic" href="#cards">Карточки произведений →</a><div id="ear"></div>'
   );
 }
 function render() {
@@ -384,8 +725,14 @@ function render() {
   if (targetPiece) h = targetPiece.id;
   let i = rows.findIndex((r) => r[0] === h),
     p = /^p[012]$/.test(h) ? +h[1] : -1;
-  let page =
-    i >= 0
+  const activity = activities.find((a) => a[0] === h);
+  let page = activity
+    ? back("home", "На главную") +
+      "<h1>" +
+      activity[1] +
+      "</h1>" +
+      (h === "random" ? '<div id="quiz"></div>' : '<div id="activity"></div>')
+    : i >= 0
       ? lesson(i)
       : p >= 0
         ? back("home", "На главную") +
@@ -467,6 +814,10 @@ function render() {
     shelf.last = h;
     saveShelf();
   }
+  if (i >= 0) annotateLesson();
+  if (h === "timeline") timeline();
+  if (h === "dictionary") dictionary();
+  if (h === "cards") cards();
   if (h === "all") {
     $("#find").oninput = searchCatalog;
     searchCatalog();
