@@ -19,6 +19,7 @@ const routes = () => [
   "section2",
   "test",
   "music",
+  "tune",
 ];
 function loadBook() {
   let book = { history: [], drafts: {}, legacy: {} };
@@ -84,7 +85,9 @@ function lastScore(id) {
 }
 function titleFor(id) {
   if (id === "test") return "Итоговая викторина";
-  if (id === "music") return "Угадай на слух";
+  if (id === "tune") return "Угадай произведение";
+  if (id === "music") return "Угадай композитора";
+  if (id === "errors") return "Работа над ошибками";
   if (id.startsWith("section")) return "Раздел " + (+id.at(-1) + 1);
   return short(rows.findIndex((r) => r[0] === id));
 }
@@ -187,6 +190,16 @@ window.addEventListener("storage", (e) => {
 });
 let pendingPractice = null;
 function mountQuiz(id) {
+  if (id === "errors") {
+    const list = mistakes9();
+    if (!list.length) {
+      $("#quiz").innerHTML =
+        'Нет вопросов для повторения. <a href="#progress">К прогрессу →</a>';
+      return;
+    }
+    begin(id, null, mix(list).slice(0, 10));
+    return;
+  }
   if (id === "random") return randomSetup();
   if (pendingPractice?.id === id) {
     const qs = pendingPractice.qs;
@@ -202,19 +215,19 @@ function mountQuiz(id) {
     ? 20
     : required
       ? 10
-      : id === "music"
+      : ["music", "tune"].includes(id)
         ? audioPool().length
         : 5;
-  if (id === "music" && total < 2) {
+  if (["music", "tune"].includes(id) && total < 2) {
     box.textContent = "Для игры нужны записи двух разных композиторов.";
     return;
   }
   box.className = "box";
   box.innerHTML = `<form class="identity" autocomplete="off">
  <small>${total} ${total < 5 ? "вопроса" : "вопросов"} · около ${Math.ceil(total * 0.7)} мин · без ограничения времени</small>
- <h3>${draft ? "Продолжить попытку?" : required ? "Перед началом теста" : id === "music" ? "Аудиовикторина" : "Проверьте себя"}</h3>
+ <h3>${draft ? "Продолжить попытку?" : required ? "Перед началом теста" : ["music", "tune"].includes(id) ? "Аудиовикторина" : "Проверьте себя"}</h3>
  ${draft ? '<p class="notice">Сохранено ответов: ' + doneCount(draft) + " из " + draft.qs.length + " · " + duration(draft.ms) + "</p>" : ""}
- <p class="muted">${final ? "Все три периода · композиторы, произведения и музыкальные термины" : id === "music" ? "Пять композиторов · случайные фрагменты по 35 секунд. Каждый можно прослушать повторно." : required ? "Композиторы раздела, их сочинения и хронология" : "Жизнь, творчество и произведения · " + titleFor(id)}</p>
+ <p class="muted">${final ? "Все три периода · композиторы, произведения и музыкальные термины" : ["music", "tune"].includes(id) ? "Пять композиторов · случайные фрагменты по 35 секунд. Каждый можно прослушать повторно." : required ? "Композиторы раздела, их сочинения и хронология" : "Жизнь, творчество и произведения · " + titleFor(id)}</p>
  <p>${final ? "Ответы можно менять. Пропущенные вопросы останутся в навигаторе. Разбор появится в конце." : "После проверки каждого ответа появится пояснение."}</p>
  ${required ? "<details><summary>Как выставляется оценка</summary><p>Один балл за полностью верный ответ. Пропущенный вопрос — 0 баллов.</p><p>5 — от 90% · 4 — от 75% · 3 — от 50% · 2 — ниже 50%.</p></details>" : ""}
  <div class="names">${["Имя", "Фамилия"].map((l, i) => "<label>" + l + '<input autocomplete="off" maxlength="50" ' + (required ? "required" : "") + ' placeholder="' + (required ? ["Анна", "Иванова"][i] : "Необязательно") + '"></label>').join("")}</div>
@@ -536,6 +549,10 @@ function showQuestion() {
     )
       return;
     stopAttempt();
+    if (a.id === "errors") {
+      location.hash = "progress";
+      return;
+    }
     mountQuiz(a.id);
     box.scrollIntoView();
   };
@@ -554,6 +571,13 @@ function finishAttempt() {
     book.history.unshift(a);
     storeBook();
     update();
+    if($("#study9")){const b=$("#study9");b.textContent="✓ Урок изучен";b.disabled=true;b.setAttribute("aria-pressed","true")}
+  }
+  if (a.id === "errors") {
+    a.qs.forEach((q, i) => {
+      if (correct(a, i)) fixed9[key9(q)] = a.time;
+    });
+    persist9();
   }
   showResults(a, $("#quiz"), false);
 }
@@ -583,7 +607,7 @@ function showResults(a, box, fromHistory) {
    ${[0, 8, 16, 24, 32].map((y) => '<path transform="translate(0 ' + y + ')" d="M0 56 Q50 16 104 42 T180 28"/>').join("")}
    <g fill="currentColor" stroke-width="2"><ellipse cx="46" cy="48" rx="6" ry="4" transform="rotate(-24 46 48)"/><ellipse cx="81" cy="53" rx="6" ry="4" transform="rotate(-24 81 53)"/><path d="M51 47V14L86 19V52M51 19L86 24V19L51 14Z" fill="none"/><ellipse cx="125" cy="69" rx="6" ry="4" transform="rotate(-24 125 69)"/><path d="M130 68V32"/></g>
   </svg> </section><p class="muted meta">${timeStamp(a.time)} · Время ${duration(a.ms)}${a.practice ? " · Без изменения основного балла" : " · Попытка №" + a.number}</p>
- <div class="actions">${missed.length ? '<button class="revise">Повторить ошибки</button>' : ""}<button class="restart">${a.id === "random" ? "Новая тренировка" : "Пройти весь тест заново"}</button>${fromHistory ? '<button class="light" id="returnLog">К истории</button>' : ""}</div>
+ <div class="actions">${missed.length ? '<button class="revise">Повторить ошибки</button>' : ""}<button class="restart">${a.id === "errors" ? "К прогрессу" : a.id === "random" ? "Новая тренировка" : "Пройти весь тест заново"}</button>${fromHistory ? '<button class="light" id="returnLog">К истории</button>' : ""}</div>
  <h3>Результаты по темам</h3>${topics
    .map((t) => {
      const qs = a.qs.flatMap((q, i) => (q.topic === t ? [i] : []));
@@ -626,6 +650,10 @@ function showResults(a, box, fromHistory) {
       location.hash = a.id;
       return;
     }
+    if (a.id === "errors") {
+      location.hash = "progress";
+      return;
+    }
     mountQuiz(a.id);
     box.scrollIntoView();
   };
@@ -656,6 +684,7 @@ function journalPage() {
       : "Память браузера недоступна. После обновления результаты могут исчезнуть.") +
     "</p>" +
     overview() +
+    review9() +
     '<div id="draftList"></div>' +
     people() +
     '<div class="controls">' +
@@ -700,7 +729,7 @@ function drawJournal() {
           .join("") +
         '</select></label><div id="historyRows"></div>'
       : "<p>Здесь появятся результаты завершённых тестов.</p>") +
-    '<button class="light" id="clearHistory">Очистить историю</button> <button class="light" id="resetProgress">Сбросить прогресс</button>';
+    '<div class="sectionActions"><button class="light" id="clearHistory">Очистить историю</button> <button class="light" id="resetProgress">Сбросить прогресс</button></div>';
   $("#resetProgress").onclick = () => {
     if (
       !confirm(
@@ -710,6 +739,8 @@ function drawJournal() {
       return;
     book = { history: [], drafts: {}, legacy: {} };
     student = ["", ""];
+    studied9.clear();
+    persist9();
     shelf.last = "";
     try {
       localStorage.removeItem("ural-course-v1");

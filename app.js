@@ -234,7 +234,7 @@ function overview() {
     .map(([, title], p) => {
       const group = rows.filter((r, i) => period(i) === p),
         n = group.filter((r) => lastScore(r[0])).length;
-      return `<a href="#p${p}">${title} <b>${n} из ${group.length}</b><progress aria-label="${title}" value="${n}" max="${group.length}"></progress></a>`;
+      return `<a href="#p${p}">${title} <b>${Math.round((100 * n) / group.length)}% · ${n} из ${group.length}</b><progress aria-label="${title}" value="${n}" max="${group.length}"></progress></a>`;
     })
     .join("")}<div class="controls">${resumeLink()}${savedLink()}</div></div>`;
 }
@@ -591,10 +591,178 @@ function randomSetup() {
   );
 }
 
+const read9 = (k) => {
+    try {
+      return JSON.parse(localStorage.getItem("ural9-" + k));
+    } catch {
+      return null;
+    }
+  },
+  studied9 = new Set(read9("read") || []),
+  fixed9 = read9("fixed") || {};
+function persist9() {
+  try {
+    localStorage.setItem("ural9-read", JSON.stringify([...studied9]));
+    localStorage.setItem("ural9-fixed", JSON.stringify(fixed9));
+  } catch {}
+}
+const isDone9 = (id) => studied9.has(id) || !!lastScore(id);
+const key9 = (q) =>
+  JSON.stringify([
+    q.i,
+    q.type,
+    q.title,
+    q.track || "",
+    q.right.map((j) => q.opts[j]),
+  ]);
+function mistakes9() {
+  const seen = new Set(),
+    out = [];
+  for (const a of book.history)
+    a.qs.forEach((q, i) => {
+      const k = key9(q);
+      if (seen.has(k)) return;
+      seen.add(k);
+      if (
+        !correct(a, i) &&
+        !(fixed9[k] >= a.time) &&
+        (!q.track || pieces.some((t) => t.src === q.track))
+      )
+        out.push(q);
+    });
+  return out;
+}
+function meter9(p) {
+  const group = rows.filter((r, i) => period(i) === p),
+    done = group.filter((r) => isDone9(r[0])).length;
+  return (
+    '<div class="meter9"><span>' +
+    periods[p][1] +
+    "</span><b>" +
+    Math.round((done * 100) / group.length) +
+    '%</b><progress aria-label="Изучено уроков" value="' +
+    done +
+    '" max="' +
+    group.length +
+    '"></progress></div>'
+  );
+}
+function review9() {
+  const n = mistakes9().length;
+  return (
+    "<h2>Изученные уроки</h2><p>Учитываются ваши отметки и завершённые самопроверки.</p>" +
+    periods.map((_, i) => meter9(i)).join("") +
+    "<h2>Работа над ошибками</h2>" +
+    (n
+      ? "<p>Осталось вопросов для повторения — " +
+        n +
+        ". За один подход можно разобрать до десяти. Оценки сохранятся.</p>" +
+        link("errors", "Повторить ошибки")
+      : "<p>Пока нет вопросов для повторения.</p>")
+  );
+}
+function enhance9(i) {
+  const id = rows[i][0],
+    row = $("article .next");
+  row.insertAdjacentHTML("beforebegin", '<button id="study9"></button>');
+  const mark = $("#study9"),
+    show = () => {
+      mark.textContent = isDone9(id)
+        ? "✓ Урок изучен"
+        : "Отметить урок изученным";
+      mark.disabled = !!lastScore(id);
+      mark.setAttribute("aria-pressed", String(isDone9(id)));
+    };
+  mark.onclick = () => {
+    if (studied9.has(id)) studied9.delete(id);
+    else studied9.add(id);
+    persist9();
+    show();
+  };
+  show();
+  if ($("#listen9"))
+    $("#listen9").onclick = () => {
+      $(".deck button").focus({ preventScroll: true });
+      $(".record").closest(".piece").scrollIntoView({ block: "center" });
+    };
+  document.querySelectorAll(".record").forEach((r, j) => {
+    const a = r.querySelector("audio"),
+      t = tracks[id].filter((t) => t.src)[j];
+    a.controls = false;
+    a.hidden = true;
+    r.insertAdjacentHTML(
+      "afterbegin",
+      '<div class="deck"><button aria-label="Воспроизвести">▶</button><output>0:00</output><input type="range" min="0" max="' +
+        t.seconds +
+        '" value="0" step=".1" aria-label="Перемотка"><span>' +
+        playTime(t.seconds) +
+        '</span><select aria-label="Скорость">' +
+        [0.5, 0.75, 1, 1.25, 1.5, 2]
+          .map(
+            (n) =>
+              "<option " +
+              (n === 1 ? "selected" : "") +
+              ' value="' +
+              n +
+              '">' +
+              String(n).replace(".", ",") +
+              "×</option>",
+          )
+          .join("") +
+        '</select><label>Громкость<input aria-label="Громкость" type="range" value="1" min="0" max="1" step=".01"></label></div>',
+    );
+    const btn = r.querySelector("button"),
+      [seek, vol] = r.querySelectorAll("input"),
+      time = r.querySelector("output"),
+      speed = r.querySelector("select");
+    r.querySelector(".recordInfo span").textContent = short(i);
+    btn.onclick = async () => {
+      if (!a.paused) {
+        a.pause();
+        return;
+      }
+      btn.textContent = "…";
+      try {
+        await a.play();
+      } catch {
+        btn.textContent = "▶";
+      }
+    };
+    a.onplaying = () => {
+      btn.textContent = "Ⅱ";
+      btn.setAttribute("aria-label", "Пауза");
+    };
+    a.onpause = () => {
+      btn.textContent = "▶";
+      btn.setAttribute("aria-label", "Воспроизвести");
+    };
+    a.onloadedmetadata = () => {
+      if (Number.isFinite(a.duration)) {
+        seek.max = a.duration;
+        r.querySelector(".deck span").textContent = playTime(
+          Math.floor(a.duration),
+        );
+      }
+    };
+    a.ontimeupdate = () => {
+      seek.value = a.currentTime;
+      time.value = playTime(Math.floor(a.currentTime));
+    };
+    seek.oninput = () => {
+      if (a.networkState === 0) a.load();
+      a.currentTime = +seek.value;
+      time.value = playTime(Math.floor(+seek.value));
+    };
+    vol.oninput = () => (a.volume = +vol.value);
+    speed.onchange = () =>
+      (a.defaultPlaybackRate = a.playbackRate = +speed.value);
+  });
+}
 function home() {
   return (
     '<section class="hero"><div class="eyebrow">Мультимедийное пособие по теме</div><h1>Музыка уральских<br>композиторов</h1><p>Как звучит Урал в песне, опере и симфонии?\nПознакомьтесь с композиторами трёх эпох и узнайте, как менялась музыка региона.</p>' +
-    resumeLink() +
+    '<div class="heroActions">' + resumeLink() +
+    '<a class="earLink" href="#music" title="Угадай на слух"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-4a9 9 0 0 1 18 0v4M3 13h4v7H5a2 2 0 0 1-2-2zM21 13h-4v7h2a2 2 0 0 0 2-2z"/></svg>Викторина</a></div>' +
     '</section><div class="line"><h2>Разделы пособия</h2></div><div class="grid">' +
     periods
       .map(
@@ -634,7 +802,8 @@ function people(p, subset = rows) {
             short(i) +
             '</strong><div class="muted">' +
             d +
-            (lastScore(id) ? " · ✓ " + lastScore(id) : "") +
+            ((isDone9(id) ? " · ✓ Изучено" : "") +
+              (lastScore(id) ? " · " + lastScore(id) : "")) +
             "</div></div>" +
             arrow +
             "</a>",
@@ -660,6 +829,9 @@ function lesson(i) {
     '</div><div class="controls">' +
     bookmark(id, short(i)) +
     savedLink() +
+    (tracks[id].some((t) => t.src)
+      ? '<button class="light" id="listen9">▷ Слушать</button>'
+      : "") +
     "</div><p>" +
     bio.split("\n").join("</p><p>") +
     "</p><h2>" +
@@ -692,20 +864,11 @@ function lesson(i) {
       .map((t) => pieceRow(t, true))
       .join("") +
     '<h2>Самопроверка</h2><div class="box" id="quiz"></div><div class="next">' +
-    back("p" + p, "К разделу") +
-    '<a href="#' +
+    (i ? back(rows[i - 1][0], short(i - 1)) : back("p0", "К разделу")) +
     (i === rows.length - 1
-      ? "end"
-      : period(i + 1) === p
-        ? rows[i + 1][0]
-        : "p" + (p + 1)) +
-    '">' +
-    (i === rows.length - 1
-      ? "Итоговый раздел"
-      : period(i + 1) === p
-        ? short(i + 1)
-        : "Следующий раздел") +
-    " →</a></div></article>"
+      ? '<a href="#end">Итоговый раздел →</a>'
+      : '<a href="#' + rows[i + 1][0] + '">' + short(i + 1) + " →</a>") +
+    "</div></article>"
   );
 }
 document.addEventListener(
@@ -713,7 +876,8 @@ document.addEventListener(
   (event) => {
     const a = event.target;
     if (a.matches?.(".record audio"))
-      a.replaceWith("Запись не загрузилась. Попробуйте открыть MP3 отдельно.");
+      a.closest(".record").querySelector(".deck").textContent =
+        "Запись не загрузилась. Откройте MP3 отдельно.";
   },
   true,
 );
@@ -759,13 +923,13 @@ function render() {
           "</h1><p>" +
           periods[p][2] +
           "</p>" +
-          people(p) +
+          people(p) + '<div class="sectionActions">' +
           link("section" + p, "Тест по разделу") +
           " " +
           link(
             p === 2 ? "end" : "p" + (p + 1),
             p === 2 ? "Итоговый раздел" : "Следующий раздел",
-          )
+          ) + "</div>"
         : h === "test"
           ? back("end", "К выбору задания") +
             '<h1>Итоговая викторина</h1><div class="box" id="quiz"></div>'
@@ -791,11 +955,32 @@ function render() {
                         ? back("end", "К выбору задания") +
                           '<h1>Угадай на слух</h1><div id="quiz" class="box"></div>'
                         : "";
+  if (h === "errors")
+    page =
+      back("progress", "К прогрессу") +
+      '<h1>Работа над ошибками</h1><div id="quiz" class="box"></div>';
+  if (h === "music" || h === "tune")
+    page =
+      back("end", "К выбору задания") +
+      '<h1>Угадай на слух</h1><div class="modes">' +
+      ["music", "tune"]
+        .map(
+          (r) =>
+            '<a class="' +
+            (r === h ? "chosen" : "") +
+            '" href="#' +
+            r +
+            '">' +
+            titleFor(r) +
+            "</a>",
+        )
+        .join("") +
+      '</div><div id="quiz" class="box"></div>';
   main.innerHTML = page
     ? '<section class="page">' + page + "</section>"
     : home();
   document.title = $("h1").innerText.replace(/\n/g, " ") + " · Музыка Урала";
-  const current = ["test", "match", "music"].includes(h)
+  const current = ["test", "match", "music", "tune"].includes(h)
     ? "end"
     : i >= 0
       ? "all"
@@ -813,7 +998,11 @@ function render() {
     shelf.last = h;
     saveShelf();
   }
-  if (i >= 0) annotateLesson();
+  if (i >= 0) {
+    annotateLesson();
+    enhance9(i);
+  }
+  if (p >= 0) $(".people").insertAdjacentHTML("beforebegin", meter9(p));
   if (h === "timeline") timeline();
   if (h === "dictionary") dictionary();
   if (h === "cards") cards();
