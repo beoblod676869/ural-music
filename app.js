@@ -12,7 +12,7 @@ function update() {
   );
 }
 function portrait(id) {
-  return id + (id === "nimensky" ? ".webp" : ".jpg");
+  return portraits[id];
 }
 const periodForIndex = rows.map((r, i) => (i < 6 ? 0 : i < 8 ? 1 : 2));
 const arrow = '<span class="arrow">→</span>',
@@ -92,7 +92,7 @@ function nextLesson() {
     [
       ...rows.slice(Math.max(start, 0)),
       ...rows.slice(0, Math.max(start, 0)),
-    ].find((r) => !lastScore(r[0]))?.[0] || "end"
+    ].find((r) => !isDone9(r[0]))?.[0] || "end"
   );
 }
 function resumeLink() {
@@ -194,7 +194,7 @@ const normalizeSearch = (s) =>
 function catalog() {
   return (
     back("home", "На главную") +
-    '<h1>Композиторы</h1><div class="findBar"><input id="find" type="search" maxlength="100" placeholder="Композитор или произведение" aria-label="Поиск по композиторам, произведениям и жанрам" value="' +
+    '<h1>Композиторы</h1><div class="quickLinks"><a href="#listen">Фонотека →</a></div><div class="findBar"><input id="find" type="search" maxlength="100" placeholder="Композитор или произведение" aria-label="Поиск по композиторам, произведениям и жанрам" value="' +
     escapeText(query) +
     '">' +
     savedLink() +
@@ -537,7 +537,7 @@ function cards() {
       return;
     }
     const t = deck[pos];
-    box.innerHTML = `<p class="muted" role="status">Карточка ${pos + 1} из ${deck.length} · На повторение ${again.length}</p><button id="flip7" aria-pressed="false"><span><small>Кто автор?</small><strong>«${t.title}»</strong>Показать ответ ↻</span><span aria-hidden="true"><img src="${portrait(t.id)}" alt=""><strong>${short(t.i)}</strong>${t.genre} · «${t.title}»</span></button><div class="controls"><button id="hard7" class="light" disabled>Повторить</button><button id="known7" disabled>Знаю →</button></div>`;
+    box.innerHTML = `<p class="muted" role="status">Карточка ${pos + 1} из ${deck.length} · На повторение ${again.length}</p><button id="flip7" aria-pressed="false"><span><small>Кто автор?</small><strong>${t.label}</strong>Показать ответ ↻</span><span aria-hidden="true"><img src="${portrait(t.id)}" alt=""><strong>${short(t.i)}</strong>${t.genre} · «${t.title}»</span></button><div class="controls"><button id="hard7" class="light" disabled>Повторить</button><button id="known7" disabled>Знаю →</button></div>`;
     const flip = $("#flip7");
     flip.onclick = () => {
       const on = flip.classList.toggle("turned");
@@ -598,8 +598,8 @@ const read9 = (k) => {
       return null;
     }
   },
-  studied9 = new Set(read9("read") || []),
-  fixed9 = read9("fixed") || {};
+  studied9 = new Set(Array.isArray(read9("read")) ? read9("read") : []),
+  fixed9 = (typeof read9("fixed") === "object" && read9("fixed")) || {};
 function persist9() {
   try {
     localStorage.setItem("ural9-read", JSON.stringify([...studied9]));
@@ -716,7 +716,30 @@ function enhance9(i) {
       time = r.querySelector("output"),
       speed = r.querySelector("select");
     r.querySelector(".recordInfo span").textContent = short(i);
+    const issue = document.createElement("div");
+    issue.hidden = true;
+    issue.className = "audioIssue";
+    issue.setAttribute("role", "status");
+    issue.innerHTML =
+      'Не удалось загрузить запись. <button class="light">Повторить</button>';
+    r.querySelector(".deck").after(issue);
+    issue.querySelector("button").onclick = () => {
+      issue.hidden = true;
+      a.load();
+      btn.focus();
+      btn.click();
+    };
+    a.onerror = () => {
+      issue.hidden = false;
+      btn.textContent = "▶";
+      btn.setAttribute("aria-label", "Воспроизвести");
+    };
+    a.oncanplay = () => {
+      issue.hidden = true;
+    };
+    btn.setAttribute("aria-description", t.title);
     btn.onclick = async () => {
+      if (a.error) a.load();
       if (!a.paused) {
         a.pause();
         return;
@@ -761,7 +784,8 @@ function enhance9(i) {
 function home() {
   return (
     '<section class="hero"><div class="eyebrow">Мультимедийное пособие по теме</div><h1>Музыка уральских<br>композиторов</h1><p>Как звучит Урал в песне, опере и симфонии?\nПознакомьтесь с композиторами трёх эпох и узнайте, как менялась музыка региона.</p>' +
-    '<div class="heroActions">' + resumeLink() +
+    '<div class="heroActions">' +
+    resumeLink() +
     '<a class="earLink" href="#music" title="Угадай на слух"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-4a9 9 0 0 1 18 0v4M3 13h4v7H5a2 2 0 0 1-2-2zM21 13h-4v7h2a2 2 0 0 0 2-2z"/></svg>Викторина</a></div>' +
     '</section><div class="line"><h2>Разделы пособия</h2></div><div class="grid">' +
     periods
@@ -776,7 +800,7 @@ function home() {
           '"/></svg></div><strong>' +
           name +
           '</strong><div class="cap">' +
-          (i === 2 ? time : i ? "2 композитора" : "6 композиторов") +
+          (i ? "2 композитора" : "6 композиторов") +
           arrow +
           "</div></a>",
       )
@@ -784,6 +808,7 @@ function home() {
     '</div><a class="card final" href="#end"><strong>Итоговый раздел</strong><span>Повторение и викторина</span>' +
     arrow +
     "</a>" +
+    '<div class="quickLinks homeExtras"><a href="#listen">Фонотека →</a><a href="#about">Как пользоваться пособием →</a></div>' +
     activitiesPanel()
   );
 }
@@ -846,19 +871,8 @@ function lesson(i) {
     "<details><summary>Интересный факт</summary><p>" +
     f +
     "</p></details><details><summary>Словарь урока</summary><p>" +
-    [
-      "Оратория — крупное произведение для хора, солистов и оркестра, обычно исполняемое без декораций и сценического действия.",
-      "Либретто — словесная основа оперы.",
-      "Солист — исполнитель ведущей партии.",
-      "Партитура — запись всех партий произведения одна под другой.",
-      "Тембр — окраска звука, по которой можно отличить один инструмент от другого.",
-      "Обработка — новая версия уже существующей мелодии, например народной песни.",
-      "Сильная доля — опорный момент такта. В вальсе это первая из трёх долей.",
-      "Мотив — короткая узнаваемая музыкальная мысль.",
-      "Ансамбль — группа музыкантов, которые исполняют произведение вместе.",
-      "Либретто — текст оперы, который распределён между действующими лицами.",
-    ][i] +
-    '</p><a href="#dictionary">Весь словарь →</a></details><h2>Избранные сочинения</h2>' +
+    study[i][0].split("|").map(term=>"<b>"+term+"</b> — "+glossary.find(g=>g[0]===term)[1]).join("</p><p>") +
+    '</p><a href="#dictionary">Весь словарь →</a></details><details><summary>Вопрос для обсуждения</summary><p>' + study[i][8] + '</p><p class="muted">Назовите произведение, приведите музыкальный пример или факт из урока и объясните, как он подтверждает вашу мысль.</p></details><h2>Избранные сочинения</h2>' +
     pieces
       .filter((t) => t.i === i)
       .map((t) => pieceRow(t, true))
@@ -871,16 +885,6 @@ function lesson(i) {
     "</div></article>"
   );
 }
-document.addEventListener(
-  "error",
-  (event) => {
-    const a = event.target;
-    if (a.matches?.(".record audio"))
-      a.closest(".record").querySelector(".deck").textContent =
-        "Запись не загрузилась. Откройте MP3 отдельно.";
-  },
-  true,
-);
 document.addEventListener(
   "play",
   (e) =>
@@ -895,6 +899,78 @@ function finale() {
     '<h1>Итоговый раздел</h1><p>Проследите две линии преемственности. В классе Фролова учились Гибалин и Хлопков. У Трамбицкого в аспирантуре занимался Пузей, который позднее преподавал Нименскому.</p><p>В 1960–1980-е годы рядом с городским вальсом Родыгина звучали оркестровые сочинения Нименского. В следующих десятилетиях Викторова экспериментировала с составом солистов, а Кобекин перенёс на оперную сцену прозу Толстого.</p><h2>Выберите задание</h2><div class="choices"><a class="card" href="#test"><small>20 вопросов</small><strong>Итоговая викторина →</strong></a><a class="card" href="#match"><small>Тренировка · 4 пары</small><strong>Соедините автора и произведение →</strong></a></div><a class="topic" href="#random">Случайные вопросы →</a><a class="topic" href="#cards">Карточки произведений →</a><div id="ear"></div>'
   );
 }
+function aboutPage() {
+  return (
+    back("home", "На главную") +
+    `<h1>О пособии</h1>
+<p>«Музыка уральских композиторов» дополняет курс музыкальной литературы в старших классах музыкальных школ. В десяти уроках можно проследить, как менялась уральская композиторская школа от первых выпускников консерватории до наших дней.</p>
+<h2>Как заниматься</h2>
+<ol class="guide"><li>Выберите период на <a href="#home">главной странице</a> или найдите фамилию в <a href="#all">каталоге</a>. Нажмите на подчёркнутый термин в биографии, чтобы открыть его определение.</li>
+<li>Выберите произведение в <a href="#listen">фонотеке</a>. Прослушайте отрывок, затем вернитесь к началу и попробуйте выделить партию одного инструмента. Плеер позволяет замедлить запись.</li>
+<li>Пройдите самопроверку в конце урока. Для повторения воспользуйтесь <a href="#cards">карточками</a> и <a href="#music">викториной на слух</a>. В каждом аудиовопросе можно несколько раз послушать один и тот же фрагмент длиной 35 секунд.</li>
+<li>После трёх разделов откройте <a href="#end">итоговые задания</a>. В итоговой викторине 20 вопросов. Пока тест не завершён, можно вернуться к любому вопросу. Увидите ошибки после завершения.</li></ol>
+<details><summary>Как оцениваются ответы</summary><p>За полностью верный ответ начисляется один балл. Неполные ответы и пропуски дают ноль. За тесты по разделам и итоговую викторину выставляется оценка.</p><p>«5» — от 90%, «4» — от 75%, «3» — от 50%, «2» — менее 50%. За повторение ошибок оценка не меняется.</p></details>
+<details><summary>Где хранятся результаты</summary><p>Баллы, ответы, закладки и место чтения сохраняются в этом браузере, если он разрешает хранить данные. Результаты видны другим пользователям того же профиля. Имя и фамилия остаются в открытой вкладке до перезагрузки. Сайт не отправляет результаты преподавателю.</p><p>Чтобы показать результат, откройте его на экране. Разобрать ошибки и очистить историю можно в разделе <a href="#progress">«Мой прогресс»</a>.</p></details>
+<h2>Источники</h2><p>Биографии и перечни сочинений подготовлены по материалам Союза композиторов Свердловской области. Ссылки открывают страницы авторов на сайте союза.</p><div class="sourceList">${rows.map((r, i) => '<a href="' + sources[i].url + '" target="_blank" rel="noopener noreferrer">' + r[1] + " ↗</a>").join("")}</div>
+<p class="muted">В словаре приведены краткие учебные объяснения терминов. Для перехода к внешним источникам нужен интернет.</p><h2>Педагогу</h2>
+<p>Цель курса — научить старшеклассника узнавать сочинение по совокупности признаков и объяснять, как автор использует голос, инструмент или оркестр. Группировка учебная. Первый раздел объединяет педагогов и первых выпускников, два следующих построены вокруг выбранных сочинений. Кобекин представлен здесь оперой «Холстомер» 2003 года. «Лебединая песня» 1978 года позволяет сравнить два этапа его творчества.</p>
+<ol class="guide"><li>Перед уроком предложите различить концерт и сюиту Щёлокова по составу. После чтения попросите назвать, кто сопровождает солиста в каждом случае.</li><li>Включите до двух минут звучания трубы из концерта, затем столько же из «Пионерской сюиты». Повторите фрагменты. Попросите указать момент смены дыхания и описать, чем различается сопровождение. Если записей нет, сравните составы по каталогу и обсудите, какие различия предстоит проверить на слух.</li><li>В конце урока откройте вопрос для обсуждения. Оцените устно точность примера и связь наблюдения с выводом. За этот ответ автоматические баллы не начисляются.</li></ol>
+<details><summary>Как проверить результат</summary><p>В итоговом тесте по два задания на каждого композитора. Соотнесение проверяет знание репертуара, сравнение — понимание жанра и состава, хронология — умение связать сочинения с эпохой. Узнавание на слух проверяется отдельно.</p><p>Шкала рекомендательная. 18–20 баллов («5») допускают отдельные неточности, 15–17 («4») соответствуют освоению минимум трёх четвертей материала, 10–14 («3») — половины. При 0–9 («2») вернитесь к урокам по ошибкам. Попросите показать итоговый экран или передать его снимок лично до перезагрузки страницы.</p></details>
+<h2>Литература и материалы</h2>
+<ul class="guide"><li><a href="https://muzlifemagazine.ru/zabytoy-muzyki-zhivye-golosa/">«Забытой музыки живые голоса». Музыкальная жизнь</a> — возвращение концерта Фролова. См. также <a href="https://www.muzkom.net/sites/default/files/kultural/10-96_web.pdf#page=11">материал об исполнении, с. 11</a>.</li>
+<li><a href="https://nvuc.ru/images/2020/nvuk_2020_23.pdf#page=116">М. А. Басок. Н. М. Пузей как представитель старшего поколения уральских композиторов</a> — работа с фольклором.</li>
+<li><a href="https://meloman.ru/composer/viktorova-olga-1960/">Московская филармония. Ольга Викторова</a> — биографическая справка.</li>
+<li><a href="https://unioncomposers.ru/composer/view/?id=74">Союз композиторов России. Владимир Кобекин</a> — перечень опер. Год создания «Холстомера» (2003) и <a href="https://www.operanews.ru/12100709.html">московская премьера (2012)</a> — разные события.</li></ul>
+<details><summary>Сведения о сочинениях по урокам</summary>${study.map((s,i)=>'<p><a class="source" href="'+sources[i].url+'">'+short(i)+' · биография и список сочинений ↗</a><br>'+s[7]+'</p>').join("")}</details>
+<details><summary>Портреты и аудиозаписи</summary><p>Портреты взяты из персональных карточек Союза композиторов Свердловской области. Ссылки приведены выше.</p><p>В фонотеке собраны записи из учебной подборки. Арию Бумал-хана исполняет Ким Базарсадаев. Для остальных записей полные сведения об исполнителях и первоисточниках уточняются. Исполнение фортепианного концерта Фролова в подборке не идентифицировано. Запись исключена из аудиовикторины.</p></details>
+`
+  );
+}
+function listenPage() {
+  return (
+    back("home", "На главную") +
+    `<h1>Фонотека</h1><p>Выберите запись, чтобы открыть плеер в уроке. Сохраните понравившиеся сочинения в закладках, чтобы вернуться к ним позже.</p>
+ <div class="findBar"><input id="find" type="search" aria-label="Поиск по фонотеке" placeholder="Композитор или произведение" maxlength="100">${savedLink()}</div>
+ <div id="found" class="muted" role="status"></div><div id="recordings"></div><div class="sectionActions">${link("music", "Угадай на слух")}</div>`
+  );
+}
+function searchMusic() {
+  const terms = normalizeSearch($("#find").value).split(" ");
+  const list = pieces.filter(
+    (t) =>
+      t.src &&
+      terms.every((w) =>
+        normalizeSearch([rows[t.i][1], t.genre, t.title].join(" ")).includes(w),
+      ),
+  );
+  $("#found").textContent = list.length
+    ? "Записей — " +
+      list.length +
+      " · Общее время — " +
+      playTime(list.reduce((s, t) => s + t.seconds, 0))
+    : "Записей не найдено. Попробуйте часть названия или фамилии.";
+  $("#recordings").innerHTML = rows
+    .map(([id, n], i) => {
+      const group = list.filter((t) => t.i === i);
+      if (!group.length) return "";
+      return (
+        '<section class="collection"><h2><a href="#' +
+        id +
+        '">' +
+        short(i) +
+        " →</a></h2>" +
+        group
+          .map(
+            (t) =>
+              `<div class="piece"><a class="listenTrack" href="#work-${t.code}"><span class="listenIcon" aria-hidden="true">▷</span><span>«${t.title}»<small>${t.genre} · ${playTime(t.seconds)}</small></span></a>${bookmark(t.code, t.title)}</div>`,
+          )
+          .join("") +
+        "</section>"
+      );
+    })
+    .join("");
+}
+
 function render() {
   stopAttempt();
   document.querySelectorAll("audio").forEach((a) => a.pause());
@@ -923,13 +999,15 @@ function render() {
           "</h1><p>" +
           periods[p][2] +
           "</p>" +
-          people(p) + '<div class="sectionActions">' +
+          people(p) +
+          '<div class="sectionActions">' +
           link("section" + p, "Тест по разделу") +
           " " +
           link(
             p === 2 ? "end" : "p" + (p + 1),
             p === 2 ? "Итоговый раздел" : "Следующий раздел",
-          ) + "</div>"
+          ) +
+          "</div>"
         : h === "test"
           ? back("end", "К выбору задания") +
             '<h1>Итоговая викторина</h1><div class="box" id="quiz"></div>'
@@ -955,6 +1033,8 @@ function render() {
                         ? back("end", "К выбору задания") +
                           '<h1>Угадай на слух</h1><div id="quiz" class="box"></div>'
                         : "";
+  if (h === "listen") page = listenPage();
+  if (h === "about") page = aboutPage();
   if (h === "errors")
     page =
       back("progress", "К прогрессу") +
@@ -979,7 +1059,7 @@ function render() {
   main.innerHTML = page
     ? '<section class="page">' + page + "</section>"
     : home();
-  document.title = $("h1").innerText.replace(/\n/g, " ") + " · Музыка Урала";
+  document.title = (h==="home" ? "" : $("h1").innerText.replace(/\n/g, " ")+" · ")+"Музыка уральских композиторов";
   const current = ["test", "match", "music", "tune"].includes(h)
     ? "end"
     : i >= 0
@@ -1003,6 +1083,10 @@ function render() {
     enhance9(i);
   }
   if (p >= 0) $(".people").insertAdjacentHTML("beforebegin", meter9(p));
+  if (h === "listen") {
+    $("#find").oninput = searchMusic;
+    searchMusic();
+  }
   if (h === "timeline") timeline();
   if (h === "dictionary") dictionary();
   if (h === "cards") cards();

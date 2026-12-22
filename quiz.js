@@ -1,4 +1,3 @@
-// All attempts stay in this browser. Names live only in the current document.
 const storageKey = "ural-v05";
 let storageAvailable = true,
   student = ["", ""],
@@ -227,7 +226,7 @@ function mountQuiz(id) {
  <small>${total} ${total < 5 ? "вопроса" : "вопросов"} · около ${Math.ceil(total * 0.7)} мин · без ограничения времени</small>
  <h3>${draft ? "Продолжить попытку?" : required ? "Перед началом теста" : ["music", "tune"].includes(id) ? "Аудиовикторина" : "Проверьте себя"}</h3>
  ${draft ? '<p class="notice">Сохранено ответов: ' + doneCount(draft) + " из " + draft.qs.length + " · " + duration(draft.ms) + "</p>" : ""}
- <p class="muted">${final ? "Все три периода · композиторы, произведения и музыкальные термины" : ["music", "tune"].includes(id) ? "Пять композиторов · случайные фрагменты по 35 секунд. Каждый можно прослушать повторно." : required ? "Композиторы раздела, их сочинения и хронология" : "Жизнь, творчество и произведения · " + titleFor(id)}</p>
+ <p class="muted">${final ? "Все три периода · композиторы, произведения и музыкальные термины" : ["music", "tune"].includes(id) ? "Случайные фрагменты по 35 секунд. Каждый можно прослушать повторно." : required ? "Композиторы раздела, их сочинения и хронология" : "Жизнь, творчество и произведения · " + titleFor(id)}</p>
  <p>${final ? "Ответы можно менять. Пропущенные вопросы останутся в навигаторе. Разбор появится в конце." : "После проверки каждого ответа появится пояснение."}</p>
  ${required ? "<details><summary>Как выставляется оценка</summary><p>Один балл за полностью верный ответ. Пропущенный вопрос — 0 баллов.</p><p>5 — от 90% · 4 — от 75% · 3 — от 50% · 2 — ниже 50%.</p></details>" : ""}
  <div class="names">${["Имя", "Фамилия"].map((l, i) => "<label>" + l + '<input autocomplete="off" maxlength="50" ' + (required ? "required" : "") + ' placeholder="' + (required ? ["Анна", "Иванова"][i] : "Необязательно") + '"></label>').join("")}</div>
@@ -571,9 +570,14 @@ function finishAttempt() {
     book.history.unshift(a);
     storeBook();
     update();
-    if($("#study9")){const b=$("#study9");b.textContent="✓ Урок изучен";b.disabled=true;b.setAttribute("aria-pressed","true")}
+    if ($("#study9")) {
+      const b = $("#study9");
+      b.textContent = "✓ Урок изучен";
+      b.disabled = true;
+      b.setAttribute("aria-pressed", "true");
+    }
   }
-  if (a.id === "errors") {
+  if (a.practice && a.id !== "random") {
     a.qs.forEach((q, i) => {
       if (correct(a, i)) fixed9[key9(q)] = a.time;
     });
@@ -814,7 +818,7 @@ function drawJournal() {
   filtered();
 }
 function match() {
-  const matchWork = rows.map((r) => mix(tracks[r[0]])[0].title);
+  const matchWork = rows.map((r) => mix(tracks[r[0]])[0].label);
   const ids = mix(rows.map((_, i) => i)).slice(0, 4),
     area = $("#pairs"),
     right = mix(ids);
@@ -887,9 +891,10 @@ function match() {
       (4 - misses.length) +
       " из 4</b>" +
       misses
-        .map((i) => "<p>" + ref(i) + " — «" + matchWork[i] + "»</p>")
+        .map((i) => "<p>" + ref(i) + " — " + matchWork[i] + "</p>")
         .join("");
     btn.textContent = "Новые пары";
     btn.onclick = () => match();
   };
 }
+
