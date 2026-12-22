@@ -686,8 +686,11 @@ function enhance9(i) {
       $(".record").closest(".piece").scrollIntoView({ block: "center" });
     };
   document.querySelectorAll(".record").forEach((r, j) => {
-    const a = r.querySelector("audio"),
-      t = tracks[id].filter((t) => t.src)[j];
+    mountPlayer(r, tracks[id].filter(t=>t.src)[j], i);
+  });
+}
+function mountPlayer(r,t,i) {
+    const a = r.querySelector("audio");
     a.controls = false;
     a.hidden = true;
     r.insertAdjacentHTML(
@@ -779,7 +782,7 @@ function enhance9(i) {
     vol.oninput = () => (a.volume = +vol.value);
     speed.onchange = () =>
       (a.defaultPlaybackRate = a.playbackRate = +speed.value);
-  });
+    return btn;
 }
 function home() {
   return (
@@ -929,10 +932,65 @@ function aboutPage() {
 function listenPage() {
   return (
     back("home", "На главную") +
-    `<h1>Фонотека</h1><p>Выберите запись, чтобы открыть плеер в уроке. Сохраните понравившиеся сочинения в закладках, чтобы вернуться к ним позже.</p>
+    `<h1>Фонотека</h1><p>Нажмите на название, чтобы послушать запись. Поиск не прерывает музыку.</p>
  <div class="findBar"><input id="find" type="search" aria-label="Поиск по фонотеке" placeholder="Композитор или произведение" maxlength="100">${savedLink()}</div>
- <div id="found" class="muted" role="status"></div><div id="recordings"></div><div class="sectionActions">${link("music", "Угадай на слух")}</div>`
+ <div id="found" class="muted" role="status"></div><div id="recordings"></div><aside id="nowPlaying" aria-label="Плеер фонотеки" hidden></aside><div class="sectionActions">${link("music", "Угадай на слух")}</div>`
   );
+}
+function syncLibrary(){
+  const panel = $("#nowPlaying");
+  if (!panel) return;
+  const audio = panel.querySelector("audio");
+  document.querySelectorAll("[data-track]").forEach(row=>{
+    const current = row.dataset.track === panel.dataset.code;
+    const playing = current && audio && !audio.paused;
+    row.classList.toggle("current",current);
+    row.querySelector(".listenIcon").textContent=playing?"Ⅱ":"▶";
+    row.setAttribute("aria-label",(playing?"Пауза — ":"Слушать — ")+row.querySelector("span:last-child").innerText.replace(/\n/g," "));
+  });
+}
+function initLibrary(){
+  const panel = $("#nowPlaying");
+  let toggle;
+  function close(){
+    panel.querySelector("audio")?.pause();
+    panel.replaceChildren();
+    panel.hidden=true;
+    delete panel.dataset.code;
+    syncLibrary();
+  }
+  $("#recordings").onclick=e=>{
+    const row=e.target.closest("[data-track]");
+    if(!row)return;
+    const code=row.dataset.track;
+    if(panel.dataset.code!==code){
+      const t=pieces.find(p=>p.code===code && p.src);
+      if(!t)return;
+      const previous=panel.querySelector("audio");
+      const volume=previous?.volume??1, rate=previous?.playbackRate??1;
+      close();
+      panel.dataset.code=code;
+      panel.innerHTML=`<div class="recordInfo"><div aria-live="polite"><span></span> · <a href="#work-${code}" title="Открыть в уроке">«${escapeText(t.title)}» ↗</a></div><button class="flat" aria-label="Закрыть плеер">×</button></div><audio preload="none" src="${t.src}"></audio>`;
+      const audio=panel.querySelector("audio");
+      panel.querySelector(".flat").onclick=()=>{
+        close();
+        (document.querySelector('[data-track="'+code+'"]')||$("#find")).focus();
+      };
+      panel.hidden=false;
+      toggle=mountPlayer(panel,t,t.i);
+      audio.volume=volume;
+      audio.defaultPlaybackRate=audio.playbackRate=rate;
+      panel.querySelector("select").value=rate;
+      panel.querySelector("label input").value=volume;
+      for(const event of ["play","pause","ended","error"])audio.addEventListener(event,syncLibrary);
+    }
+    toggle.click();
+    syncLibrary();
+    const overlap=row.getBoundingClientRect().bottom-panel.getBoundingClientRect().top;
+    if(overlap>0)window.scrollBy(0,overlap+12);
+  };
+  $("#find").oninput=()=>{searchMusic();syncLibrary()};
+  searchMusic();syncLibrary();
 }
 function searchMusic() {
   const terms = normalizeSearch($("#find").value).split(" ");
@@ -962,7 +1020,7 @@ function searchMusic() {
         group
           .map(
             (t) =>
-              `<div class="piece"><a class="listenTrack" href="#work-${t.code}"><span class="listenIcon" aria-hidden="true">▷</span><span>«${t.title}»<small>${t.genre} · ${playTime(t.seconds)}</small></span></a>${bookmark(t.code, t.title)}</div>`,
+              `<div class="piece"><button type="button" class="listenTrack" data-track="${t.code}"><span class="listenIcon" aria-hidden="true">▷</span><span>«${t.title}»<small>${t.genre} · ${playTime(t.seconds)}</small></span></button>${bookmark(t.code, t.title)}</div>`,
           )
           .join("") +
         "</section>"
@@ -1084,8 +1142,7 @@ function render() {
   }
   if (p >= 0) $(".people").insertAdjacentHTML("beforebegin", meter9(p));
   if (h === "listen") {
-    $("#find").oninput = searchMusic;
-    searchMusic();
+    initLibrary();
   }
   if (h === "timeline") timeline();
   if (h === "dictionary") dictionary();
