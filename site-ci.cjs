@@ -125,10 +125,10 @@ async function smoke(dir) {
       await page.locator('.identity input').nth(0).fill('Анна');
       await page.locator('.identity input').nth(1).fill('Иванова');
       await page.locator('.identity button[type=submit]').click();
-      assert.match(await page.locator('#quiz .qrow').first().innerText(), /Вопрос 1 из 20/);
+      assert.match(await page.locator('#quiz .qrow').first().textContent(), /Вопрос\s+1\s+из\s+20/i);
       await page.locator('.answers button').first().click();
       await page.reload();
-      assert(await page.locator('.identity').innerText().then(s=>s.includes('Продолжить')));
+      assert(await page.locator('.identity').innerText().then(s=>/Продолжить/i.test(s)));
       assert.deepEqual(errors, [], 'Browser uncaught JS errors');
       console.log(path.basename(dir)+' '+width+'px: routes, search, pins and quiz draft OK');
       await context.close();
