@@ -1,0 +1,74 @@
+name: Ural — verify, package, publish
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', '*.js', '*.css', '*.jpg', '*.webp', '*.png', 'audio/**', 'site-ci.cjs', '.github/workflows/site.yml']
+  pull_request:
+    branches: [main]
+    paths: ['index.html', '*.js', '*.css', '*.jpg', '*.webp', '*.png', 'audio/**', 'site-ci.cjs', '.github/workflows/site.yml']
+  workflow_dispatch:
+    inputs:
+      require_full:
+        description: 'Fail if any of the 14 local recordings is missing'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ural-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Verify and stage
+        env:
+          REQUIRE_FULL: ${{ inputs.require_full == true }}
+        run: node site-ci.cjs
+      - name: Choose artifact name
+        id: names
+        shell: bash
+        run: |
+          mode=$(cat .ci-output/mode.txt)
+          echo "name=Ural-offline-${mode}-${GITHUB_SHA:0:8}" >> "$GITHUB_OUTPUT"
+      - name: Upload offline ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.names.outputs.name }}
+          path: .ci-output/offline/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+          archive: true
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: .ci-output/pages
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deploy
+        uses: actions/deploy-pages@v4
